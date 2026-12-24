@@ -33,6 +33,11 @@ def runtime_files(src=ADDON):
 def file_hash(path):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
+def same_text(path_or_bytes):
+    """Compare text files ignoring CRLF vs LF (BigWigs packager emits CRLF)."""
+    data = path_or_bytes if isinstance(path_or_bytes, (bytes, bytearray)) else open(path_or_bytes, "rb").read()
+    return data.replace(b"\r\n", b"\n")
+
 def read_client_info(client):
     info = {"flavor": None, "version": None, "interface": FOREVER_INTERFACE}
     try:
@@ -109,7 +114,7 @@ def main():
         dst = os.path.join(install, rel.replace("/", os.sep))
         if not os.path.isfile(dst):
             missing.append(rel)
-        elif file_hash(dst) != file_hash(full):
+        elif same_text(dst) != same_text(full):
             mismatches.append(rel)
     extra = []
     for base, dirs, files in os.walk(install):
@@ -129,7 +134,7 @@ def main():
             names = set(z.namelist())
             for rel, full in proj.items():
                 arc = "RiichiTable/" + rel
-                if arc not in names or z.read(arc) != open(full, "rb").read():
+                if arc not in names or same_text(z.read(arc)) != same_text(full):
                     raise SystemExit("FAIL: zip differs from project runtime file: " + rel)
             if bad:
                 raise SystemExit("FAIL: zip CRC error: " + bad)
