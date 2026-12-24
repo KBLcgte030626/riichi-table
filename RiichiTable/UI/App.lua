@@ -1,0 +1,701 @@
+-- Riichi Table - application shell: root frame, events, session wiring, minimap, slash commands
+local addonName, NS = ...
+local Theme, Widgets, Util, Hand, Comm, Session, Protocol, AI = NS.Theme, NS.Widgets, NS.Util, NS.Hand, NS.Comm, NS.Session, NS.Protocol, NS.AI
+local TILES = NS.TILES
+local App = {}
+NS.App = App
+
+local function normalizedRealm()
+  if type(GetNormalizedRealmName) == "function" then
+    local r = GetNormalizedRealmName()
+    if r and r ~= "" then return r end
+  end
+  local r = type(GetRealmName) == "function" and GetRealmName() or ""
+  return (r:gsub("%s+", ""))
+end
+
+local function canonicalUnitId(unit, myRealm)
+  local name, realm
+  if type(UnitFullName) == "function" then name, realm = UnitFullName(unit) end
+  if not name and type(UnitName) == "function" then name, realm = UnitName(unit) end
+  if not name then return nil end
+  realm = realm and realm:gsub("%s+", "") or ""
+  if realm == "" or realm == myRealm then return name end
+  return name .. "-" .. realm
+end
+
+function App:Now()
+  if type(GetTime) == "function" then return GetTime() end
+  return os.clock()
+end
+
+function App:IsInGroup()
+  if type(IsInRaid) == "function" and IsInRaid() then return true end
+  if type(IsInGroup) == "function" then return IsInGroup() and true or false end
+  return false
+end
+
+function App:IsInInstance()
+  if type(IsInInstance) ~= "function" then return false end
+  local inInstance, instanceType = IsInInstance()
+  if not inInstance then return false end
+  return instanceType ~= nil and instanceType ~= "none"
+end
+
+-- True on WoW Forever / 无限服 (engine 12.1.x reporting interface 16001 / 1.60.x).
+function App:GetInterface()
+  if type(GetBuildInfo) ~= "function" then return nil end
+  local ok, version, build, date, iface = pcall(GetBuildInfo)
+  if ok and type(iface) == "number" then return iface end
+  return nil
+end
+
+function App:IsForever()
+  local iface = self:GetInterface()
+  return iface ~= nil and iface >= 16000 and iface < 20000
+end
+
+-- Contexts where the 12.x client (retail and WoW Forever) blocks / throttles addon
+-- messages: active encounters, Mythic+ runs and PvP battlefields (plus instanced chat,
+-- which the client also treats as restricted). Purely advisory for our UI hints.
+function App:IsCommRestricted()
+  if type(IsEncounterInProgress) == "function" then
+    local ok, active = pcall(IsEncounterInProgress)
+    if ok and active == true then return true end
+  end
+  if type(C_MythicPlus) == "table" and type(C_MythicPlus.IsRunActive) == "function" then
+    local ok, active = pcall(C_MythicPlus.IsRunActive)
+    if ok and active == true then return true end
+  end
+  if type(C_PvP) == "table" and type(C_PvP.IsActiveBattlefield) == "function" then
+    local ok, active = pcall(C_PvP.IsActiveBattlefield)
+    if ok and active == true then return true end
+  end
+  return false
+end
+
+function App:GetGroupIds()
+  local ids, seen = {}, {}
+  local function add(unit)
+    if type(UnitExists) == "function" then
+      local ok, exists = pcall(UnitExists, unit)
+      if ok and exists == false then return end
+    end
+    if type(UnitIsConnected) == "function" then
+      -- pcall + type guard: on the 12.1 engine some unit APIs can return secret values in
+      -- restricted combat contexts; UnitIsConnected is normally a plain boolean.
+      local ok, connected = pcall(UnitIsConnected, unit)
+      if ok and type(connected) == "boolean" and connected == false then return end
+    end
+    local id = canonicalUnitId(unit, self.myRealm)
+    if id and not seen[id] then seen[id] = true; ids[#ids + 1] = id end
+  end
+  add("player")
+  if type(IsInRaid) == "function" and IsInRaid() then
+    local n = type(GetNumGroupMembers) == "function" and GetNumGroupMembers() or 0
+    for i = 1, n do add("raid" .. i) end
+  elseif type(IsInGroup) == "function" and IsInGroup() then
+    local n = type(GetNumGroupMembers) == "function" and GetNumGroupMembers() or 0
+    for i = 1, n - 1 do add("party" .. i) end
+  end
+  return ids
+end
+
+function App:AddChat(text)
+  local msg = "|cffd9b56c【雀友日麻】|r " .. tostring(text)
+  if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then DEFAULT_CHAT_FRAME:AddMessage(msg)
+  else print(msg) end
+end
+
+-- =====================================================================
+-- Notifications / comm errors
+-- =====================================================================
+function App:OnNotify(kind, text)
+  local msg
+  if kind == "invite" then msg = tostring(text) .. " 创建了日麻牌桌。输入 /mj 打开面板，可加入或观战。"
+  elseif kind == "room_created" then msg = "已创建房间 " .. tostring(text) .. "，等待队友加入。"
+  elseif kind == "joined" then msg = "已加入房间，房主：" .. tostring(text) .. "。"
+  elseif kind == "player_joined" then msg = tostring(text) .. " 已入座。"
+  elseif kind == "join_denied" then
+    local reason = (text == "full" and "房间已满" or text == "playing" and "牌局已开始" or text == "not_in_group" and "你不在同一队伍 / 团队中" or tostring(text))
+    msg = "入座申请被拒绝：" .. reason .. "。"
+  elseif kind == "room_closed" then msg = "房主已解散房间。"
+  elseif kind == "left_group" then msg = "你已离开队伍 / 团队，牌桌已关闭。"
+  elseif kind == "host_takeover" then msg = "原房主 " .. tostring(text) .. " 已离线，已自动接管牌桌。"
+  elseif kind == "host_lost" then msg = "房主已离线且本机没有牌局数据，牌桌已关闭。"
+  elseif kind == "player_auto" then msg = "玩家 " .. tostring(text) .. " 已离开或掉线，后续由电脑托管。"
+  elseif kind == "player_back" then msg = "玩家 " .. tostring(text) .. " 已重新连接，取消托管。"
+  elseif kind == "player_left" then msg = "玩家 " .. tostring(text) .. " 已离开房间。"
+  elseif kind == "invite_sent" then msg = "已再次向队伍 / 团队成员广播房间邀请。"
+  elseif kind == "game_started" then msg = "牌局开始，祝大家好运。"
+  elseif kind == "need_group" then msg = "请先加入队伍或团队，再创建房间；也可以使用单机练习。"
+  elseif kind == "need_four" then msg = "至少需要 4 名玩家入座才能开始游戏；人少时房主可在大厅开启「机器人补位」。"
+  elseif kind == "room_full" then msg = "房间已满 4 人。"
+  end
+  if msg then self:AddChat(msg) end
+end
+
+function App:OnCommError(kind, payload)
+  local now = self:Now()
+  if self.lastCommErrorAt and now - self.lastCommErrorAt < 15 then return end
+  self.lastCommErrorAt = now
+  if kind == "not_in_group" then self:AddChat("插件消息发送失败：当前不在队伍 / 团队中。")
+  elseif kind == "lockdown" or kind == "error" then self:AddChat("插件消息发送失败：当前可能处于副本、战斗、大秘境或 PvP 等受限场景（无限服 / 正式服 12.x 会屏蔽插件消息）。请回到安全的非战斗区域再联机；单机练习不受影响。")
+  end
+end
+
+function App:OnPacket(text, channel, sender)
+  if not self.session then return end
+  local ok, err = pcall(self.session.OnPacket, self.session, text, channel, sender)
+  if not ok and not self.packetErrorShown then
+    self.packetErrorShown = true
+    if type(err) == "string" then self:AddChat("收到无法解析的插件消息：已忽略（" .. err:sub(1, 80) .. "）。") end
+  end
+end
+
+-- =====================================================================
+-- DB and positioning
+-- =====================================================================
+function App:InitDB()
+  if type(RiichiTableDB) ~= "table" then RiichiTableDB = {} end
+  self.db = RiichiTableDB
+  if type(self.db.pos) ~= "table" then self.db.pos = nil end
+  self.db.version = NS.VERSION
+end
+
+function App:SavePosition()
+  if not self.root or not self.db then return end
+  local left, top = self.root:GetLeft(), self.root:GetTop()
+  if left and top then self.db.pos = { x = left, y = top } end
+end
+
+function App:ApplyPosition(center)
+  local root = self.root
+  local uiW, uiH = UIParent:GetWidth(), UIParent:GetHeight()
+  local scale = math.min(1.0, (uiW - 36) / Theme.WIDTH, (uiH - 36) / Theme.HEIGHT)
+  scale = Util.clamp(scale, 0.55, 1.0)
+  self.scale = scale
+  root:SetScale(scale)
+  local w, h = Theme.WIDTH * scale, Theme.HEIGHT * scale
+  root:ClearAllPoints()
+  if not center and self.db and self.db.pos then
+    local x = Util.clamp(tonumber(self.db.pos.x) or 0, 0, math.max(0, uiW - w))
+    local top = Util.clamp(tonumber(self.db.pos.y) or uiH, h, uiH)
+    root:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, top)
+  else
+    root:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  end
+end
+
+-- =====================================================================
+-- UI construction
+-- =====================================================================
+function App:BuildHeader()
+  local root = self.root
+  Theme.Tex(root, "ARTWORK", "table_bg.tga", 0, 0, Theme.WIDTH, Theme.HEIGHT)
+  -- Header lives on its own higher frame level so it stays crisp and usable above the result modal.
+  local header = CreateFrame("Frame", nil, root)
+  header:SetAllPoints(root)
+  header:SetFrameLevel(60)
+  header:EnableMouse(false)
+  self.header = header
+  Theme.Tex(header, "ARTWORK", "logo.tga", 18, 3, 240, 60)
+  self.headerTitle = Theme.Label(header, "好友日麻桌", "BOLD", 17, Theme.C.gold, 276, 12, 470, 36, "CENTER", "MIDDLE")
+  local drag = CreateFrame("Frame", nil, header)
+  drag:SetPoint("TOPLEFT", header, "TOPLEFT", 270, -10)
+  drag:SetSize(590, 42)
+  drag:SetFrameLevel(61)
+  drag:EnableMouse(true)
+  drag:RegisterForDrag("LeftButton")
+  drag:SetScript("OnDragStart", function()
+    if App.root then App.root:StartMoving() end
+  end)
+  drag:SetScript("OnDragStop", function()
+    if App.root then App.root:StopMovingOrSizing(); App:SavePosition() end
+  end)
+  self.drag = drag
+  self.helpBtn = Widgets.Button({ parent = header, x = 866, y = 17, w = 60, h = 28, text = "玩法", style = "dark", size = 12,
+    onClick = function() App:ToggleHelp() end })
+  self.minBtn = Widgets.Button({ parent = header, x = 938, y = 17, w = 40, h = 28, text = "—", style = "dark", size = 15,
+    onClick = function() App:HideWindow() end })
+  self.exitBtn = Widgets.Button({ parent = header, x = 774, y = 17, w = 84, h = 28, text = "离开牌桌", style = "red", size = 12,
+    onClick = function() App:ShowExitConfirm() end })
+  self.helpBtn:SetFrameLevel(62)
+  self.minBtn:SetFrameLevel(62)
+  self.exitBtn:SetFrameLevel(62)
+  self.exitBtn:Hide()
+end
+
+local HELP_LEFT = {
+  { heading = "操作" },
+  { text = "• 轮到你时，点击手牌即可打出。" },
+  { text = "• 立直：先点「立直」，再点击发光的牌；右键手牌可取消。" },
+  { text = "• 思考钟：出牌与鸣牌每次 5 秒短考 + 20 秒长考；短考用完进入长考，超时自动摸切 / 跳过。" },
+  { text = "• 操作台：自摸 / 立直 / 杠 / 鸣牌 / 跳过都在上方空白大操作台，点整张组合卡；1～2 项停右下。" },
+  { text = "• 暗杠 / 加杠：出牌前点击对应按钮；加杠可被抢杠。" },
+  { text = "• 退出：右上红钮或结算「离开牌桌」，确认；房主离开解散。" },
+  { text = "• 人少联机：房主在大厅「机器人补位」点「补位」，空位由电脑牌友补齐即可开始（1～3 人也能测试）。" },
+  { heading = "流程与鸣牌" },
+  { text = "• 吃只能吃上家打出的牌；碰 / 明杠可鸣任何家；荣和优先于碰杠。" },
+  { text = "• 立直需门前清、至少 1000 点、牌山至少剩 4 张；立直后仅可摸切或自摸（暗杠仅在不改变听牌时允许）。" },
+  { text = "• 暗杠需手中四张同牌；加杠需已有碰；杠后翻新宝牌并摸岭上牌。" },
+  { text = "• 荒牌流局：听牌者共收 3000 点（按人数均分，由不听者均摊）；立直供托保留至下一局。" },
+  { text = "• 庄家和牌或听牌流局连庄，本场 +1；累计 13 番以上为累计役满（单倍）。" },
+}
+local HELP_RIGHT = {
+  { heading = "计分与牌型" },
+  { text = "• 宝牌、赤宝牌、里宝牌（立直和牌时翻开）每张 +1 番；宝牌不能作为唯一役种。" },
+  { text = "• 角标：所有计入宝牌的牌（含红五、里宝牌）左上角显示金色「宝」角标；红五同时保留「赤」印。" },
+  { text = "• 闲家荣和：满贯8000/跳满12000/倍满16000/三倍满24000/役满32000；庄家1.5倍。" },
+  { text = "• 每本场加 300 点（自摸每家 +100）；立直供托 1000 点归和牌者，流局保留。" },
+  { text = "• 本插件规则：头跳（多家荣和时由离放铳者最近者和牌）；开放食断；赤宝牌 3 张；不设九种九牌、四风连打、四家立直、四杠散了等途中流局；四杠仍可继续至四杠子或荒牌；役满不设双倍。" },
+  { heading = "联机与房主" },
+  { text = "• 同一队伍 / 团队内通过插件消息自动发现房间；所有入座玩家需安装并启用本插件。" },
+  { text = "• 房主电脑主持牌局，每步同步；离线约 12 秒后由仍在队伍 / 团队中的首位入座者自动接管，掉线座位由电脑托管。" },
+  { text = "• 无限服 / 正式服 12.x 在副本、战斗、大秘境、PvP 等受限场景可能屏蔽插件消息；请回安全区域联机，单机练习不受影响。" },
+  { text = "• 房主与插件会保存完整牌局用于规则校验；请和信任的队友一起玩，不要修改插件作弊。" },
+}
+
+function App:BuildHelp()
+  local hf = CreateFrame("Frame", nil, self.root)
+  hf:SetAllPoints(self.root)
+  hf:SetFrameLevel(80)
+  hf:EnableMouse(true)
+  hf:Hide()
+  Theme.Color(hf, "BACKGROUND", 0, 0, 0, 0.68, 0, 0, Theme.WIDTH, Theme.HEIGHT)
+  local panel = CreateFrame("Frame", nil, hf)
+  panel:SetPoint("TOPLEFT", hf, "TOPLEFT", 132, -72)
+  panel:SetSize(760, 560)
+  panel:SetFrameLevel(81)
+  Theme.Tex(panel, "BACKGROUND", "result_bg.tga", 0, 0, 760, 560)
+  Theme.Label(panel, "玩法与规则", "BOLD", 25, Theme.C.gold, 32, 20, 696, 38, "CENTER", "MIDDLE")
+  Theme.Label(panel, "日麻（立直麻将）· 四人一桌 · 队伍 / 团队联机", "REGULAR", 12, Theme.C.muted, 32, 58, 696, 22, "CENTER", "MIDDLE")
+  Theme.Divider(panel, 48, 86, 664, 0.28)
+  local close = Widgets.Button({ parent = panel, x = 298, y = 496, w = 164, h = 42, text = "知道了", style = "gold", size = 15,
+    onClick = function() self.helpShown = false; self.helpFrame:Hide() end })
+  close:SetFrameLevel(84)
+  local function addColumn(x, w, items)
+    local y = 98
+    for _, it in ipairs(items) do
+      if it.heading then
+        y = y + 2
+        Theme.Label(panel, it.heading, "BOLD", 13, Theme.C.gold, x, y, w, 19, "LEFT", "TOP")
+        y = y + 21
+      else
+        local per = math.max(8, math.floor(w / 11.2))
+        local chars = Widgets.CharCount(it.text)
+        local lines = math.max(1, math.ceil(chars / per))
+        local h = lines * 15 + 3
+        local fs = Theme.Label(panel, it.text, "REGULAR", 11, Theme.C.cream, x, y, w, h, "LEFT", "TOP", true)
+        y = y + h
+      end
+    end
+    return y
+  end
+  local yl = addColumn(48, 328, HELP_LEFT)
+  local yr = addColumn(396, 328, HELP_RIGHT)
+  self.helpFrame = hf
+  self.helpShown = false
+  self.helpY = { yl, yr }
+end
+
+
+function App:BuildExitConfirm()
+  local f = CreateFrame("Frame", nil, self.root)
+  f:SetAllPoints(self.root)
+  f:SetFrameLevel(95)
+  f:EnableMouse(true)
+  f:Hide()
+  Theme.Color(f, "BACKGROUND", 0, 0, 0, 0.68, 0, 0, Theme.WIDTH, Theme.HEIGHT)
+  local panel = CreateFrame("Frame", nil, f)
+  panel:SetPoint("TOPLEFT", f, "TOPLEFT", 252, -212)
+  panel:SetSize(520, 280)
+  panel:SetFrameLevel(96)
+  panel:EnableMouse(true)
+  Theme.Color(panel, "BACKGROUND", 0.025, 0.095, 0.085, 0.985, 0, 0, 520, 280)
+  Theme.Color(panel, "BORDER", 0.84, 0.70, 0.44, 0.65, 0, 0, 520, 2)
+  Theme.Color(panel, "BORDER", 0.84, 0.70, 0.44, 0.35, 0, 278, 520, 2)
+  Theme.Color(panel, "BORDER", 0.84, 0.70, 0.44, 0.35, 0, 0, 2, 280)
+  Theme.Color(panel, "BORDER", 0.84, 0.70, 0.44, 0.35, 518, 0, 2, 280)
+  Theme.Color(panel, "ARTWORK", 0.84, 0.70, 0.44, 0.16, 16, 16, 488, 1)
+  Theme.Color(panel, "ARTWORK", 0.84, 0.70, 0.44, 0.16, 16, 263, 488, 1)
+  self.exitTitle = Theme.Label(panel, "", "BOLD", 22, Theme.C.gold, 32, 30, 456, 34, "CENTER", "MIDDLE")
+  self.exitDesc = Theme.Label(panel, "", "REGULAR", 13, Theme.C.cream, 46, 82, 428, 96, "CENTER", "MIDDLE", true)
+  self.exitCancel = Widgets.Button({ parent = panel, x = 74, y = 208, w = 170, h = 42, text = "继续游戏", style = "green", size = 15,
+    onClick = function() App:HideExitConfirm() end })
+  self.exitConfirm = Widgets.Button({ parent = panel, x = 276, y = 208, w = 170, h = 42, text = "离开牌桌", style = "red", size = 15,
+    onClick = function() App:ConfirmExit() end })
+  self.exitFrame = f
+  self.exitShown = false
+end
+
+function App:GetExitConfirmTexts()
+  local ses = self.session
+  local room = ses and ses.room
+  if not room then return nil end
+  if room.localPractice then
+    return "退出练习？", "退出后，当前单机练习的牌局进度将丢失，并返回欢迎页。", "退出练习"
+  elseif room.hostId == ses.myId then
+    return "离开牌桌？", "你是房主。现在离开会让房间解散，其他玩家也会退出当前牌局并返回欢迎页。", "离开并解散"
+  elseif ses.mySeat == nil then
+    return "离开牌桌？", "你正在观战。离开后会返回欢迎页，牌局仍由房主和其他玩家继续。", "离开牌桌"
+  else
+    return "离开牌桌？", "离开后，你在本局的座位会由房主交给电脑托管；当前界面将返回欢迎页。", "离开牌桌"
+  end
+end
+
+function App:UpdateExitButton(showIt)
+  if not self.exitBtn then return end
+  if not showIt or not self.session or not self.session.room then self.exitBtn:Hide(); return end
+  local localPractice = self.session:IsLocalPractice()
+  Widgets.SetButton(self.exitBtn, localPractice and "退出练习" or "离开牌桌", true, "red")
+  self.exitBtn.label:SetFont(Theme.FONTS.BOLD, 12, "")
+  self.exitBtn:Show()
+end
+
+function App:ShowExitConfirm()
+  if not self.exitFrame then return end
+  local title, desc, label = self:GetExitConfirmTexts()
+  if not title then return end
+  if self.helpShown then
+    self.helpShown = false
+    if self.helpFrame then self.helpFrame:Hide() end
+  end
+  self.exitTitle:SetText(title)
+  self.exitDesc:SetText(desc)
+  Widgets.SetButton(self.exitConfirm, label, true, "red")
+  self.exitShown = true
+  self.exitFrame:Show()
+end
+
+function App:HideExitConfirm()
+  self.exitShown = false
+  if self.exitFrame then self.exitFrame:Hide() end
+  if self.root and self.root:IsShown() and self.session then self:Refresh() end
+end
+
+function App:ConfirmExit()
+  self.exitShown = false
+  if self.exitFrame then self.exitFrame:Hide() end
+  if not self.session or not self.session.room then return end
+  self.session:LeaveRoom()
+  if self.root and self.root:IsShown() then self:Refresh() end
+end
+
+function App:BuildUI()
+  if self.root then return end
+  local root = CreateFrame("Frame", "RiichiTableMainFrame", UIParent)
+  root:SetSize(Theme.WIDTH, Theme.HEIGHT)
+  root:SetFrameStrata("HIGH")
+  root:SetFrameLevel(0)
+  root:SetMovable(true)
+  root:SetClampedToScreen(true)
+  root:EnableMouse(true)
+  root:Hide()
+  self.root = root
+  self:BuildHeader()
+  -- Subviews. Header buttons stay above lobby/table (levels 60+), while result/help are modal overlays.
+  self.lobby = NS.UI.Lobby:Build(self)
+  self.table = NS.UI.Table:Build(self)
+  self.result = NS.UI.Result:Build(self)
+  self:BuildHelp()
+  self:BuildExitConfirm()
+  self.lobby.session = self.session
+  self.table.session = self.session
+  self.result.session = self.session
+  self:ApplyPosition(false)
+end
+
+function App:CreateMinimapButton()
+  if self.minimapButton or type(CreateFrame) ~= "function" or not Minimap then return end
+  local b = CreateFrame("Button", "RiichiTableMinimapButton", Minimap)
+  b:SetSize(32, 32)
+  b:SetPoint("TOPLEFT", Minimap, "TOPLEFT", 52, -22)
+  b:SetFrameStrata("MEDIUM")
+  local icon = b:CreateTexture(nil, "BACKGROUND")
+  icon:SetAllPoints(b)
+  icon:SetTexture(Theme.MEDIA .. "icon.tga")
+  b:RegisterForClicks("LeftButtonUp")
+  b:SetScript("OnClick", function() App:Toggle() end)
+  b:SetScript("OnEnter", function(self)
+    Widgets.ShowTip(self, "雀友日麻", { "左键：打开 / 收起牌桌", "聊天框输入 /mj 也可以打开" })
+  end)
+  b:SetScript("OnLeave", function(self)
+    if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+  end)
+  self.minimapButton = b
+end
+
+-- =====================================================================
+-- Help overlay
+-- =====================================================================
+function App:ToggleHelp(force)
+  if not self.helpFrame then return end
+  local show
+  if force ~= nil then show = force else show = not self.helpShown end
+  self.helpShown = show
+  if show then
+    if self.root and not self.root:IsShown() then self:ShowWindow() end
+    if self.root then self.root:Show() end
+    self.helpFrame:Show()
+  else
+    self.helpFrame:Hide()
+    if self.root and self.root:IsShown() then self:Refresh() end
+  end
+end
+
+-- =====================================================================
+-- Refresh / view switching
+-- =====================================================================
+function App:RoundTitle(st)
+  local names = { [0] = "东", [1] = "南", [2] = "西", [3] = "北" }
+  return (names[st.roundWind] or "东") .. tostring(st.handNumber) .. "局 · " .. tostring(st.honba) .. "本场"
+end
+
+function App:UpdateHeaderTitle()
+  local ses, root = self.session, self.root
+  if not ses or not ses.room or not root then return end
+  local room = ses.room
+  if ses.game and room.status ~= "lobby" then
+    local st = ses.game.state
+    if st.phase == "gameEnd" then root.title = "终局 · 最终顺位"
+    elseif st.phase == "handEnd" then root.title = (room.localPractice and "练习 · " or "") .. self:RoundTitle(st) .. " · 结算"
+    else root.title = (room.localPractice and "练习 · " or "") .. self:RoundTitle(st) end
+    self.headerTitle:SetText(root.title or "")
+  elseif room.status == "lobby" then
+    self.headerTitle:SetText("牌桌大厅 · 房间 " .. room.roomId)
+  else
+    self.headerTitle:SetText("同步牌局…")
+  end
+end
+
+function App:Refresh()
+  if not self.root then return end
+  self.dirty = false
+  if not self.root:IsShown() then return end
+  local ses = self.session
+  if not ses then return end
+  if not self.lobby then return end
+  local room = ses.room
+  if self.exitShown and not room then
+    self.exitShown = false
+    if self.exitFrame then self.exitFrame:Hide() end
+  end
+  if not room then
+    self.table:Hide(); self.result:Hide(); self.lobby:Show(); self.lobby:Refresh()
+    self.headerTitle:SetText("好友日麻桌")
+    self:UpdateExitButton(false)
+    if self.helpFrame then self.helpFrame:SetShown(self.helpShown and true or false) end
+    return
+  end
+  local showTable = false
+  if room.localPractice then
+    showTable = ses.game ~= nil
+  elseif room.status == "lobby" and room.joined and not ses.pendingJoin then
+    showTable = false
+  else
+    showTable = ses.game ~= nil
+  end
+  if showTable then
+    self.lobby:Hide()
+    self.table:Show()
+    self.table:Refresh()
+    local phase = ses.game.state.phase
+    if phase == "handEnd" or phase == "gameEnd" then
+      self.result.frame:Show()
+      self.result:Refresh()
+    else
+      self.result:Hide()
+    end
+    self:UpdateHeaderTitle()
+    self:UpdateExitButton(true)
+  else
+    self.table:Hide(); self.result:Hide(); self.lobby:Show(); self.lobby:Refresh()
+    if room.status == "lobby" and room.joined then self.headerTitle:SetText("牌桌大厅 · 房间 " .. room.roomId)
+    else self.headerTitle:SetText("同步牌局…") end
+    self:UpdateExitButton(false)
+  end
+  if self.helpFrame then self.helpFrame:SetShown(self.helpShown and true or false) end
+end
+
+function App:OnSessionChanged(ses)
+  self.dirty = true
+  if self.root and self.root:IsShown() then
+    self:Refresh()
+  end
+end
+
+-- =====================================================================
+-- Window control
+-- =====================================================================
+function App:ShowWindow()
+  if not self.root then return end
+  self:ApplyPosition(false)
+  self.root:Show()
+  if self.session then
+    self:Refresh()
+  end
+end
+
+function App:HideWindow()
+  if not self.root then return end
+  self:SavePosition()
+  self.helpShown = false
+  if self.helpFrame then self.helpFrame:Hide() end
+  self.exitShown = false
+  if self.exitFrame then self.exitFrame:Hide() end
+  self.root:StopMovingOrSizing()
+  self.root:Hide()
+end
+
+function App:Toggle()
+  if not self.root then
+    self:AddChat("界面尚未初始化，请稍候再试。")
+    return
+  end
+  if self.root:IsShown() then self:HideWindow() else self:ShowWindow() end
+end
+
+function App:ResetPosition()
+  if self.db then self.db.pos = nil end
+  if self.root then
+    self:ApplyPosition(true)
+    if self.root:IsShown() then self:Refresh() end
+  end
+  self:AddChat("窗口位置已重置。拖动标题区域可移动窗口。")
+end
+
+function App:OnSlash(msg)
+  local m = string.lower(Util.trim(msg or ""))
+  if m == "reset" then
+    self:ResetPosition()
+  elseif m == "leave" then
+    if self.session then self.session:LeaveRoom() end
+  elseif m == "help" then
+    if self.root then self:ToggleHelp(true) end
+  else
+    self:Toggle()
+  end
+end
+
+-- =====================================================================
+-- Runtime setup: comm + session
+-- =====================================================================
+function App:SetupRuntime()
+  if self.session then return end
+  self.myRealm = normalizedRealm()
+  self.myName = (type(UnitName) == "function" and UnitName("player")) or self.myId or "Player"
+  self.myId = canonicalUnitId("player", self.myRealm) or "Player"
+  if type(C_ChatInfo) == "table" and type(C_ChatInfo.RegisterAddonMessagePrefix) == "function" then
+    pcall(C_ChatInfo.RegisterAddonMessagePrefix, NS.PROTOCOL_PREFIX)
+  elseif type(RegisterAddonMessagePrefix) == "function" then
+    pcall(RegisterAddonMessagePrefix, NS.PROTOCOL_PREFIX)
+  end
+  self.comm = Comm.new({
+    onPacket = function(text, channel, sender) self:OnPacket(text, channel, sender) end,
+    onError = function(kind, payload) self:OnCommError(kind, payload) end,
+  })
+  local env = {
+    myId = self.myId,
+    discardPause = true,
+    clock = function() return self:Now() end,
+    getGroupIds = function() return self:GetGroupIds() end,
+    inGroup = function() return self:IsInGroup() end,
+    newSeed = function() return math.random(1, 2147483000) end,
+    newRoomId = function() return "R" .. string.upper(Util.base36(math.random(0, 1679615))) end,
+    notify = function(kind, text) self:OnNotify(kind, text) end,
+    onChange = function(ses) self:OnSessionChanged(ses) end,
+    comm = self.comm,
+  }
+  self.session = Session.new(env)
+  if self.lobby then self.lobby.session = self.session end
+  if self.table then self.table.session = self.session end
+  if self.result then self.result.session = self.session end
+  self:CreateMinimapButton()
+end
+
+-- =====================================================================
+-- Events / tick
+-- =====================================================================
+-- True when an addon-message sender is this client (WoW echoes own messages back).
+function App:IsOwnSender(sender)
+  if type(sender) ~= "string" then return false end
+  if sender == self.myId or sender == self.myName then return true end
+  local sname, srealm = sender:match("^([^%-]+)%-(.+)$")
+  if sname and self.myRealm and srealm == self.myRealm and (sname == self.myName or sname == self.myId) then return true end
+  return false
+end
+
+function App:OnEvent(event, ...)
+  if event == "ADDON_LOADED" then
+    local name = ...
+    if name ~= NS.ADDON_NAME then return end
+    self:InitDB()
+    self:BuildUI()
+  elseif event == "PLAYER_LOGIN" then
+    if not self.root then self:InitDB(); self:BuildUI() end
+    self:SetupRuntime()
+    self:AddChat("输入 |cffffffcc/mj|r 打开好友日麻桌。组队或进团后与队友联机，也可单机练习。")
+  elseif event == "CHAT_MSG_ADDON" then
+    local prefix, text, channel, sender = ...
+    if type(issecretvalue) == "function" and (issecretvalue(prefix) or issecretvalue(text) or issecretvalue(sender)) then return end
+    if prefix ~= NS.PROTOCOL_PREFIX then return end
+    -- WoW also delivers a copy of our own addon messages back to this client.
+    -- Feeding that echo back into the session made the host process its own S
+    -- start packet (resetting autoSeats, so online bots never discarded) and is
+    -- never useful: every packet we receive from ourselves is one we just sent.
+    if self:IsOwnSender(sender) then return end
+    if self.comm and type(text) == "string" then self.comm:OnAddonMessage(text, channel, sender) end
+  elseif event == "GROUP_ROSTER_UPDATE" or event == "RAID_ROSTER_UPDATE" then
+    if self.session then
+      pcall(self.session.OnGroupChanged, self.session)
+      if self.root and self.root:IsShown() then self:Refresh() else self.dirty = true end
+    end
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    if self.session then
+      pcall(self.session.OnGroupChanged, self.session)
+      if self.root and self.root:IsShown() then self:Refresh() else self.dirty = true end
+    end
+  elseif event == "PLAYER_LOGOUT" then
+    self:SavePosition()
+  end
+end
+
+function App:OnTick()
+  if not self.session then return end
+  local now = self:Now()
+  if self.comm then pcall(self.comm.OnUpdate, self.comm, now) end
+  pcall(self.session.OnTick, self.session, now)
+  if self.table and self.table.view then self.table:ObserveDecision(now) end
+  if self.root and self.root:IsShown() and self.table and self.table.view and self.table.view:IsShown() then
+    self.table:UpdateClock(now)
+  end
+end
+
+function App:Bootstrap()
+  if self.bootstrapped then return end
+  self.bootstrapped = true
+  local ef = CreateFrame("Frame")
+  self.eventFrame = ef
+  ef:RegisterEvent("ADDON_LOADED")
+  ef:RegisterEvent("PLAYER_LOGIN")
+  ef:RegisterEvent("PLAYER_ENTERING_WORLD")
+  ef:RegisterEvent("GROUP_ROSTER_UPDATE")
+  ef:RegisterEvent("RAID_ROSTER_UPDATE")
+  ef:RegisterEvent("CHAT_MSG_ADDON")
+  ef:RegisterEvent("PLAYER_LOGOUT")
+  ef:SetScript("OnEvent", function(_, event, ...) App:OnEvent(event, ...) end)
+  local elapsed = 0
+  ef:SetScript("OnUpdate", function(_, dt)
+    elapsed = elapsed + (dt or 0)
+    if elapsed < 0.1 then return end
+    elapsed = 0
+    App:OnTick()
+  end)
+  SLASH_RIICHITABLE1 = "/mj"
+  SLASH_RIICHITABLE2 = "/riichi"
+  SlashCmdList = SlashCmdList or {}
+  SlashCmdList["RIICHITABLE"] = function(msg) App:OnSlash(msg) end
+end
+
+return App

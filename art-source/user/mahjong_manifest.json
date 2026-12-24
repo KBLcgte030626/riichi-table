@@ -1,0 +1,358 @@
+{
+  "tile_width": 240,
+  "tile_height": 320,
+  "columns": 9,
+  "rows": 4,
+  "tiles": [
+    {
+      "file": "wan_1.png",
+      "name": "1万",
+      "row": 0,
+      "col": 0,
+      "x": 0,
+      "y": 0,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "wan_2.png",
+      "name": "2万",
+      "row": 0,
+      "col": 1,
+      "x": 240,
+      "y": 0,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "wan_3.png",
+      "name": "3万",
+      "row": 0,
+      "col": 2,
+      "x": 480,
+      "y": 0,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "wan_4.png",
+      "name": "4万",
+      "row": 0,
+      "col": 3,
+      "x": 720,
+      "y": 0,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "wan_5.png",
+      "name": "5万",
+      "row": 0,
+      "col": 4,
+      "x": 960,
+      "y": 0,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "wan_6.png",
+      "name": "6万",
+      "row": 0,
+      "col": 5,
+      "x": 1200,
+      "y": 0,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "wan_7.png",
+      "name": "7万",
+      "row": 0,
+      "col": 6,
+      "x": 1440,
+      "y": 0,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "wan_8.png",
+      "name": "8万",
+      "row": 0,
+      "col": 7,
+      "x": 1680,
+      "y": 0,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "wan_9.png",
+      "name": "9万",
+      "row": 0,
+      "col": 8,
+      "x": 1920,
+      "y": 0,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "tiao_1.png",
+      "name": "1条",
+      "row": 1,
+      "col": 0,
+      "x": 0,
+      "y": 320,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "tiao_2.png",
+      "name": "2条",
+      "row": 1,
+      "col": 1,
+      "x": 240,
+      "y": 320,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "tiao_3.png",
+      "name": "3条",
+      "row": 1,
+      "col": 2,
+      "x": 480,
+      "y": 320,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "tiao_4.png",
+      "name": "4条",
+      "row": 1,
+      "col": 3,
+      "x": 720,
+      "y": 320,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "tiao_5.png",
+      "name": "5条",
+      "row": 1,
+      "col": 4,
+      "x": 960,
+      "y": 320,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "tiao_6.png",
+      "name": "6条",
+      "row": 1,
+      "col": 5,
+      "x": 1200,
+      "y": 320,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "tiao_7.png",
+      "name": "7条",
+      "row": 1,
+      "col": 6,
+      "x": 1440,
+      "y": 320,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "tiao_8.png",
+      "name": "8条",
+      "row": 1,
+      "col": 7,
+      "x": 1680,
+      "y": 320,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "tiao_9.png",
+      "name": "9条",
+      "row": 1,
+      "col": 8,
+      "x": 1920,
+      "y": 320,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "bing_1.png",
+      "name": "1饼",
+      "row": 2,
+      "col": 0,
+      "x": 0,
+      "y": 640,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "bing_2.png",
+      "name": "2饼",
+      "row": 2,
+      "col": 1,
+      "x": 240,
+      "y": 640,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "bing_3.png",
+      "name": "3饼",
+      "row": 2,
+      "col": 2,
+      "x": 480,
+      "y": 640,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "bing_4.png",
+      "name": "4饼",
+      "row": 2,
+      "col": 3,
+      "x": 720,
+      "y": 640,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "bing_5.png",
+      "name": "5饼",
+      "row": 2,
+      "col": 4,
+      "x": 960,
+      "y": 640,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "bing_6.png",
+      "name": "6饼",
+      "row": 2,
+      "col": 5,
+      "x": 1200,
+      "y": 640,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "bing_7.png",
+      "name": "7饼",
+      "row": 2,
+      "col": 6,
+      "x": 1440,
+      "y": 640,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "bing_8.png",
+      "name": "8饼",
+      "row": 2,
+      "col": 7,
+      "x": 1680,
+      "y": 640,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "bing_9.png",
+      "name": "9饼",
+      "row": 2,
+      "col": 8,
+      "x": 1920,
+      "y": 640,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "dong.png",
+      "name": "东",
+      "row": 3,
+      "col": 0,
+      "x": 0,
+      "y": 960,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "nan.png",
+      "name": "南",
+      "row": 3,
+      "col": 1,
+      "x": 240,
+      "y": 960,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "xi.png",
+      "name": "西",
+      "row": 3,
+      "col": 2,
+      "x": 480,
+      "y": 960,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "bei.png",
+      "name": "北",
+      "row": 3,
+      "col": 3,
+      "x": 720,
+      "y": 960,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "bai.png",
+      "name": "白",
+      "row": 3,
+      "col": 4,
+      "x": 960,
+      "y": 960,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "fa.png",
+      "name": "发",
+      "row": 3,
+      "col": 5,
+      "x": 1200,
+      "y": 960,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "zhong.png",
+      "name": "中",
+      "row": 3,
+      "col": 6,
+      "x": 1440,
+      "y": 960,
+      "width": 240,
+      "height": 320
+    },
+    {
+      "file": "back.png",
+      "name": "牌背",
+      "row": 3,
+      "col": 7,
+      "x": 1680,
+      "y": 960,
+      "width": 240,
+      "height": 320
+    }
+  ]
+}

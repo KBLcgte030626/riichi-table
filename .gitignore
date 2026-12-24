@@ -1,0 +1,22 @@
+# Python caches and local bundled dependencies
+__pycache__/
+*.py[cod]
+tools/_pydeps/
+tools/__pycache__/
+.pytest_cache/
+
+# Build / release outputs
+dist/
+.release/
+*.log
+
+# Generated UI capture data (docs/preview-*.png are committed)
+preview/out/
+preview/tmp/
+
+# Local secrets / environment / editor / OS
+.env
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

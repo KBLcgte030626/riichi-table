@@ -1,0 +1,22 @@
+# BigWigsMods/packager configuration for GitHub Releases + CurseForge uploads.
+# The addon source lives in RiichiTable/; packager would otherwise nest it twice.
+package-as: RiichiTable
+enable-nolib-creation: no
+
+# Keep only the addon runtime, license/notice and generated changelog in the zip.
+ignore:
+  - .github
+  - .gitignore
+  - .pkgmeta
+  - .release
+  - art-source
+  - dist
+  - docs
+  - preview
+  - tests
+  - tools
+  - README.md
+
+# Lift the addon folder to the zip root (the file named after package-as).
+move-folders:
+  RiichiTable/RiichiTable: RiichiTable

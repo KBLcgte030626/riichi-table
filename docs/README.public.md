@@ -1,0 +1,104 @@
+# 雀友日麻 · Riichi Table
+
+> 在《魔兽世界》里和同一小队 / 团队的队友围一桌，打完整的四人对局日本立直麻将（日麻）。支持 **WoW Forever 1.60.1**，也附带正式服 12.x 的 Interface 声明。
+
+[![License: MIT (code)](https://img.shields.io/badge/license-MIT%20(code)-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.0.6-gold.svg)](https://github.com/<你的GitHub用户名>/riichi-table/releases/latest)
+
+**下载：** [CurseForge](<你的CurseForge项目链接>) · [GitHub Releases](https://github.com/<你的GitHub用户名>/riichi-table/releases/latest) · [问题反馈](https://github.com/<你的GitHub用户名>/riichi-table/issues)
+
+![牌桌预览](docs/preview-table.png)
+
+> 说明：本页预览图由插件的真实界面代码在模拟 WoW 环境里离线渲染，**不是游戏内截图**。
+
+## 简介
+
+- **四人对局**：完整日麻规则；136 张牌含 3 张赤五；东风战 / 半庄战；连庄、本场、立直供托、头跳与顺位结算。
+- **联机**：用 WoW 原生插件消息在大厅组队、邀请、入座、观战；房主权威同步、断线重连、房主掉线自动接管、掉线 / 离开座位电脑托管。无需外部服务器。
+- **机器人补位**：人少也能开局。房主在大厅开启「机器人补位」，开局时空位由电脑牌友补齐；其余队友仍可照常加入。
+- **单机练习**：无需组队，随时和 3 名电脑牌友打东风战。
+- **清楚好读的界面**：大牌面、宝牌角标、大号浮动操作台、5 秒短考 + 20 秒长考、大号鸣牌牌型组合卡。
+
+## 下载与安装
+
+### 方式一：CurseForge（推荐）
+
+1. 打开 [CurseForge 项目页](<你的CurseForge项目链接>)，下载最新 zip；或在 CurseForge app 中搜索 **Riichi Table**。
+2. **WoW Forever 1.60.1** 用户请选择标记为 **WoW Forever 1.60.1** 的文件。
+3. 在游戏内输入 `/reload`（或重启客户端），确保角色选择界面「插件」里 **雀友日麻 | Riichi Table** 已启用。
+4. 输入 `/mj` 或点击小地图按钮打开界面。
+
+### 方式二：GitHub Releases
+
+1. 到 [Releases](https://github.com/<你的GitHub用户名>/riichi-table/releases/latest) 下载 `RiichiTable-v1.0.6.zip`。
+2. 解压到客户端的 `Interface/AddOns/` 目录，使最终路径为：
+   `.../Interface/AddOns/RiichiTable/RiichiTable.toc`
+   （Forever 客户端一般是 `World of Warcraft/_forever_/Interface/AddOns/`）
+3. 重启游戏或在角色选择界面确认插件已启用；进入游戏后 `/mj` 打开。
+
+> 升级时直接覆盖旧版 `RiichiTable/` 文件夹（保留 SavedVariables 即可，窗口位置会被记住）。联机时请所有入座者使用同一版本。
+
+## 功能一览
+
+- **完整役种与计分**：立直、两立直、一发、门前清自摸和、平和、断幺九、一杯口、二杯口、三色同顺、一气通贯、混全带幺九、纯全带幺九、混一色、清一色、混老头、对对和、三暗刻、三杠子、小三元、役牌、七对子，以及国士无双、四暗刻、大三元、字一色、小四喜、大四喜、绿一色、清老头、九莲宝灯、四杠子、天和、地和等役满；宝牌 / 赤宝牌 / 里宝牌 / 岭上 / 海底 / 河底 / 抢杠。符数、满贯至三倍满、累计役满、本场与供托均按规则计算。
+- **鸣牌与杠**：吃（仅上家）、碰、明杠、暗杠、加杠（可被抢杠）、岭上开花与新宝牌、立直后条件性暗杠。
+- **大号浮动操作台**：自摸、立直 / 取消立直、暗杠、加杠、荣和、碰、明杠、吃、跳过都在手牌上方空白处的操作台里，按钮高 56–64px；1–2 个选择时停在右下空白区不挡牌河，3 个以上自动展开宽台。鸣牌选项直接画出实际牌张组合。
+- **清晰牌面**：加粗放大的牌面与宝牌金色「宝」角标；红五同时保留「赤」印。
+- **5 秒短考 + 20 秒长考**：人类出牌与鸣牌响应每次合计 25 秒；短考用完进入长考，超时自动摸切 / 跳过。只有自己的未处理鸣牌选择才显示倒计时。
+- **联机防局外信息**：其他玩家遇到吃 / 碰 / 杠 / 荣和选择时，不显示「等待其他玩家 / 等待电脑 / 鸣牌中 / 响应中」，其他人也看不到鸣牌倒计时。联机对局中每次打出牌后先随机等待 1–3 秒再揭晓结果，单看弃牌后的停顿无法判断是否有人可鸣牌；思考钟从揭晓时才开始。（单机练习不加这 1–3 秒等待。）
+- **随机首任庄家**：每场新牌局由种子在四席中随机产生首任庄家，不再固定房主 / 一号位；之后仍按连庄 / 轮庄规则。
+- **随时退出**：右上角红钮或结算页「离开牌桌」都会先弹出确认框；联机房主退出会解散，普通玩家退出后座位由电脑托管。
+
+## 快捷操作
+
+| 操作 | 方式 |
+| --- | --- |
+| 打开 / 收起牌桌 | `/mj` 或 `/riichi`（收起不会暂停牌局） |
+| 规则帮助 | `/mj help` 或界面上的「玩法」 |
+| 重置窗口位置 | `/mj reset` |
+| 离开房间 | `/mj leave` |
+| 出牌 | 轮到你时点击手牌。立直时点击发光的牌；右键任意手牌可取消立直模式 |
+| 鸣牌 / 自摸 / 杠 | 点击手牌上方操作台里的大按钮或整张牌型组合卡 |
+| 离开当前牌局 | 右上角红钮或结算页「离开牌桌」，再确认 |
+
+## 更多预览
+
+| | |
+| --- | --- |
+| ![紧凑操作台](docs/preview-action-dock.png) 自摸 / 立直操作台 | ![吃 + 跳过](docs/preview-claim-compact.png) 吃 + 跳过 |
+| ![宽操作台](docs/preview-claim.png) 多样鸣牌选项 | ![非鸣牌者视角](docs/preview-privacy-claim.png) 别人的鸣牌窗口（无等待提示 / 倒计时） |
+| ![玩法说明](docs/preview-help.png) 玩法说明 | ![立直模式](docs/preview-table-riichi.png) 立直宣言模式 |
+
+## 当前状态与已知限制
+
+- **验证状态**：规则引擎、联机协议与界面已通过离线测试与模拟环境（Lua 5.4 + 模拟 WoW API / 模拟网络）；**尚未在运行中的无限服客户端内实测**，预览图是离线渲染而非实拍。欢迎在 [Issues](https://github.com/<你的GitHub用户名>/riichi-table/issues) 反馈真实客户端中的载入、缩放、字体或联机问题。
+- **联机范围**：插件消息在副本、团队副本、大秘境、PvP 战场等受限场景可能被客户端屏蔽；请在安全的开放世界 / 主城组队。
+- **信任联机**：本插件无服务器、房主权威，适合与信任的队友一起玩；完整局面会同步给已入座客户端以支持显示和重连。
+- **防局外信息的边界**：1–3 秒随机等待掩盖的是弃牌当下是否有可鸣牌的候选；如果鸣牌窗口开启后有真人思考超过这段时间，牌局仍会等其决定。界面层之外作弊防护不在本插件范围内。
+- **规则差异**：不设九种九牌 / 四风连打 / 四家立直 / 四杠散了等途中流局，不设流局满贯、切上满贯；详细范围见开发说明或 `/mj help`。
+
+## 开发与测试
+
+项目为纯 Lua 插件代码（无外部运行库）。Linux / WSL 下需要 Lua 5.4；生成素材还需要 Python 3 + Pillow / fontTools（详见根目录开发文档 `docs/PUBLISHING.md`）。
+
+```bash
+lua tests/core_tests.lua && lua tests/game_tests.lua && lua tests/network_tests.lua && \
+lua tests/boot_mock.lua && lua tests/botfill_tests.lua && lua tests/ui_exit_test.lua && \
+lua tests/ui_botfill_test.lua && lua tests/ui_claim_clock_test.lua && lua tests/ui_flow.lua
+```
+
+GitHub Actions 会在 push / PR 时运行完整测试，并在推送 `v*` 标签时自动构建 zip、创建 GitHub Release（配置好 CurseForge 后同时上传）。发布步骤见 `docs/PUBLISHING.md`。
+
+## 许可与致谢
+
+- **代码**：MIT 许可，详见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
+- **牌面 / 牌桌 / 立直棒素材**：由项目作者提供并随插件附带；**不在 MIT 许可范围内**。使用与再分发前请确认素材权利，详见 [NOTICE.md](NOTICE.md)。
+- **字体**：RiichiSans 来自 Noto Sans SC（Google / Adobe），按 SIL Open Font License 1.1 修改并改名；许可全文随附 `OFL-NotoSansSC.txt`。
+- **其他界面美术**：代码绘制，原创。
+- 本插件为粉丝作品，与 Blizzard Entertainment 无隶属或背书关系；World of Warcraft 为 Blizzard Entertainment 的商标。
+
+---
+
+## English quick start
+
+**Riichi Table** is a full four-player Japanese riichi mahjong addon for World of Warcraft (WoW Forever 1.60.1; TOC also lists Retail 12.x interfaces). Download the zip from [CurseForge](<你的CurseForge项目链接>) or [GitHub Releases](https://github.com/<你的GitHub用户名>/riichi-table/releases/latest), extract it so that `Interface/AddOns/RiichiTable/RiichiTable.toc` exists, enable the addon, and type `/mj`. Code is MIT; tile/table art is provided by the project owner and is not MIT (see [NOTICE.md](NOTICE.md)); fonts are OFL 1.1. Preview images are offline simulated UI renders, not in-game screenshots. Full English description and changelog are in [docs/CURSEFORGE.md](docs/CURSEFORGE.md).

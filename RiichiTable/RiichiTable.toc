@@ -1,0 +1,28 @@
+## Interface: 16001, 120105, 120100, 120007, 120005, 120001, 120000
+## Title: 雀友日麻 | Riichi Table
+## Title-zhCN: 雀友日麻
+## Notes: Play Japanese riichi mahjong with friends in the same party or raid.
+## Notes-zhCN: 与同一队伍或团队的队友一起打日本麻将（立直麻将）。
+## Author: 雀友日麻
+## Version: 1.0.6
+## SavedVariables: RiichiTableDB
+## IconTexture: Interface\AddOns\RiichiTable\Media\icon.tga
+## Category: Mini-Game
+## X-License: MIT (code) / user-provided & OFL art and fonts (see LICENSE.txt)
+
+Core/Util.lua
+Core/Constants.lua
+Core/Hand.lua
+Core/Scoring.lua
+Core/Game.lua
+Core/AI.lua
+Net/Protocol.lua
+Net/Comm.lua
+Net/Session.lua
+UI/Theme.lua
+UI/Widgets.lua
+UI/Table.lua
+UI/Result.lua
+UI/Lobby.lua
+UI/App.lua
+Bootstrap.lua

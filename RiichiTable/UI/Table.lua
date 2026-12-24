@@ -1,0 +1,956 @@
+-- Riichi Table - in-game table view (tile pool, rivers, players, hand, action bar)
+local addonName, NS = ...
+local Theme, Widgets, Hand, Util, Protocol = NS.Theme, NS.Widgets, NS.Hand, NS.Util, NS.Protocol
+local TILES = NS.TILES
+local Table = {}
+NS.UI = NS.UI or {}
+NS.UI.Table = Table
+
+local PANEL_BG = { 0.015, 0.07, 0.06, 0.56 }
+local HAND_W, HAND_H, HAND_STEP = 52, 69, 54
+local RIVER_W, RIVER_H = 28, 37
+local MELD_W, MELD_H, MELD_STEP = 36, 48, 38
+local CLAIM_TILE_W, CLAIM_TILE_H, CLAIM_TILE_STEP = 24, 32, 25
+-- Floating action dock: sits in the open lower-table felt above the hand.
+local DOCK_X, DOCK_Y, DOCK_W, DOCK_H = 8, 468, 1008, 88
+local DOCK_TIMER_W = 150
+local ACTION_BUTTON_H = 64
+local CLAIM_BUTTON_H = 66
+-- Compact dock in the guaranteed blank lower-right felt (right of the bottom river,
+-- below the right-hand panel). Used whenever one or two big controls fit there, so
+-- the river stays visible; wider sets expand into the full-width dock above the hand.
+local DOCK_COMPACT_X, DOCK_COMPACT_Y, DOCK_COMPACT_W, DOCK_COMPACT_H = 610, 472, 250, 84
+local DOCK_COMPACT_AVAIL = 238
+local COMPACT_BUTTON_H = 56
+
+local MELD_LABEL = { chi = "吃", pon = "碰", ankan = "暗杠", minkan = "明杠", kakan = "加杠" }
+
+-- Dora corner marks: every tile that counts as a dora (dora type from the visible
+-- indicators, or any red five / 赤宝牌) gets the gold 宝 badge. Ura-dora types are
+-- added by the result screen.
+local function buildDoraTypes(indicators)
+  local set = {}
+  for i = 1, #(indicators or {}) do
+    local nt = NS.DORA_NEXT[Hand.typeOf(indicators[i])]
+    if nt then set[nt] = true end
+  end
+  return set
+end
+
+local function doraMark(tileId, aka, doraTypes)
+  local isTypeDora = doraTypes and doraTypes[Hand.typeOf(tileId)] == true
+  local isAka = aka ~= false and Hand.isRedId(tileId)
+  return isTypeDora or isAka, isTypeDora, isAka
+end
+
+local function doraTip(isTypeDora, isAka)
+  if isTypeDora and isAka then return "宝牌 + 赤宝牌（和牌时各 +1 番）" end
+  if isTypeDora then return "宝牌（和牌时 +1 番）" end
+  if isAka then return "赤宝牌（和牌时 +1 番）" end
+  return nil
+end
+
+local function relSeat(base, offset)
+  return (base - 1 + offset) % 4 + 1
+end
+
+local function roundName(st)
+  local names = { [0] = "东", [1] = "南", [2] = "西", [3] = "北" }
+  return (names[st.roundWind] or "东") .. tostring(st.handNumber) .. "局"
+end
+
+function Table:Build(app)
+  self.app = app
+  self.session = app.session
+  local root = app.root
+  local view = CreateFrame("Frame", nil, root)
+  view:SetAllPoints(root)
+  view:SetFrameLevel(3)
+  view:EnableMouse(false)
+  self.view = view
+
+  -- Static backgrounds of player panels and info strips
+  Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 290, 60, 444, 72)
+  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.32, 302, 60, 420, 1)
+  Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 12, 174, 152, 296)
+  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.32, 22, 174, 132, 1)
+  Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 860, 174, 152, 296)
+  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.32, 870, 174, 132, 1)
+  Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 14, 562, 286, 38)
+  Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 728, 562, 282, 38)
+  -- Centre console background and gold rules
+  Theme.Color(view, "BACKGROUND", 0.012, 0.055, 0.05, 0.74, 430, 300, 164, 100)
+  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.35, 440, 300, 144, 1)
+  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.2, 440, 399, 144, 1)
+
+  -- Seat panels: labels and badges
+  self.pos = {}
+  local function makeSeat(pos, cfg)
+    local s = {}
+    s.windTex = Theme.Color(view, "BACKGROUND", 0.08, 0.3, 0.27, 0.92, cfg.windX, cfg.windY, cfg.windSize, cfg.windSize)
+    s.wind = Theme.Label(view, "东", "BOLD", cfg.windSize >= 32 and 18 or 15, Theme.C.cream, cfg.windX, cfg.windY, cfg.windSize, cfg.windSize, "CENTER", "MIDDLE")
+    s.name = Theme.Label(view, "", "BOLD", cfg.nameSize or 14, Theme.C.cream, cfg.nameX, cfg.nameY, cfg.nameW, 20, cfg.align or "LEFT", "MIDDLE")
+    s.score = Theme.Label(view, "", "BOLD", cfg.scoreSize or 16, Theme.C.gold, cfg.scoreX, cfg.scoreY, cfg.scoreW, 22, cfg.align or "LEFT", "MIDDLE")
+    s.sub = Theme.Label(view, "", "REGULAR", cfg.subSize or 10, Theme.C.muted, cfg.subX, cfg.subY, cfg.subW, 16, cfg.align or "LEFT", "MIDDLE")
+    self.pos[pos] = s
+  end
+  makeSeat("top", { windX = 302, windY = 77, windSize = 34, nameX = 344, nameY = 65, nameW = 106, scoreX = 344, scoreY = 97, scoreW = 106, subX = 344, subY = 82, subW = 112 })
+  makeSeat("left", { windX = 22, windY = 184, windSize = 34, nameX = 62, nameY = 181, nameW = 94, scoreX = 62, scoreY = 200, scoreW = 94, subX = 22, subY = 224, subW = 134, nameSize = 13, scoreSize = 15 })
+  makeSeat("right", { windX = 978, windY = 184, windSize = 34, nameX = 868, nameY = 181, nameW = 102, scoreX = 868, scoreY = 200, scoreW = 102, subX = 866, subY = 224, subW = 134, nameSize = 13, scoreSize = 15 })
+  makeSeat("bottom", { windX = 20, windY = 566, windSize = 30, nameX = 56, nameY = 563, nameW = 112, scoreX = 170, scoreY = 564, scoreW = 124, subX = 56, subY = 580, subW = 112, nameSize = 13, scoreSize = 17, subSize = 9 })
+  for _, s in pairs(self.pos) do s.align = nil end
+
+  -- Centre info
+  self.roundLabel = Theme.Label(view, "", "BOLD", 19, Theme.C.gold, 432, 301, 160, 26, "CENTER", "MIDDLE")
+  self.wallLabel = Theme.Label(view, "", "REGULAR", 11, Theme.C.cream, 432, 326, 160, 16, "CENTER", "MIDDLE")
+  self.doraLabel = Theme.Label(view, "宝牌", "REGULAR", 10, Theme.C.muted, 438, 349, 28, 16, "LEFT", "MIDDLE")
+  Theme.Tex(view, "ARTWORK", "riichi_100.tga", 458, 371, 36, 9, 0.96)
+  Theme.Tex(view, "ARTWORK", "riichi_1000.tga", 530, 371, 36, 9, 0.96)
+  self.honbaLabel = Theme.Label(view, "本场 0", "REGULAR", 10, Theme.C.cream, 442, 382, 68, 14, "CENTER", "MIDDLE")
+  self.sticksLabel = Theme.Label(view, "供托 0", "REGULAR", 10, Theme.C.cream, 514, 382, 68, 14, "CENTER", "MIDDLE")
+
+  -- Footer labels
+  self.footerLeft = Theme.Label(view, "", "REGULAR", 11, Theme.C.muted, 20, 678, 700, 18, "LEFT", "MIDDLE")
+  self.footerRight = Theme.Label(view, "", "REGULAR", 11, Theme.C.goldDim, 650, 678, 354, 18, "RIGHT", "MIDDLE")
+
+  -- Prompt strip below the dock; all gameplay actions now live in the big dock above.
+  local bar = CreateFrame("Frame", nil, view)
+  bar:SetPoint("TOPLEFT", view, "TOPLEFT", 302, -563)
+  bar:SetSize(420, 36)
+  bar:SetFrameLevel(10)
+  bar:EnableMouse(false)
+  self.bar = bar
+  self.prompt = Theme.Label(bar, "", "REGULAR", 13, Theme.C.cream, 0, 0, 420, 36, "CENTER", "MIDDLE")
+  self.hintLabel = Theme.Label(view, "", "REGULAR", 12, Theme.C.cream, 732, 562, 276, 38, "RIGHT", "MIDDLE")
+
+  -- Large floating action dock in the blank lower-table felt above the hand.
+  -- Both ordinary turn actions (自摸 / 立直 / 杠 / 取消立直) and claim choices
+  -- (荣和 / 碰 / 杠 / 吃顺子 / 跳过) use this prominent area with big buttons.
+  local dock = CreateFrame("Frame", nil, view)
+  dock:SetPoint("TOPLEFT", view, "TOPLEFT", DOCK_X, -DOCK_Y)
+  dock:SetSize(DOCK_W, DOCK_H)
+  dock:SetFrameLevel(11)
+  dock:EnableMouse(false)
+  dock:Hide()
+  self.dock = dock
+  self.dockCompact = false
+  self.dockBg = Theme.Tex(dock, "BACKGROUND", "action_dock.tga", 0, 0, DOCK_W, DOCK_H)
+  self.dockTimerLabel = Theme.Label(dock, "", "BOLD", 20, Theme.C.goldBright, DOCK_W - 160, 0, DOCK_TIMER_W - 2, DOCK_H, "RIGHT", "MIDDLE")
+  self.dockTimerLabel:Hide()
+  self.actionButtons = {}
+  for i = 1, 8 do
+    local b = Widgets.Button({
+      parent = dock, x = 0, y = 12, w = 150, h = ACTION_BUTTON_H, text = "", style = "big_dark", size = 20, font = "BOLD",
+      name = "RiichiTableActionButton" .. i,
+      onClick = function(btn) if btn.fn then btn.fn(btn) end end,
+    })
+    b:Hide()
+    self.actionButtons[i] = b
+  end
+  self.claimButtons = {}
+  for i = 1, 8 do
+    local b = Widgets.Button({
+      parent = dock, x = 0, y = 11, w = 113, h = CLAIM_BUTTON_H, text = "", style = "big_green", size = 16, font = "BOLD",
+      name = "RiichiTableClaimButton" .. i,
+      onClick = function(btn) self:OnClaimOption(btn) end,
+    })
+    b.label:SetFont(Theme.FONTS.BOLD, 16, "")
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", b, "LEFT", 10, 0)
+    b.label:SetWidth(32)
+    b.label:SetJustifyH("LEFT")
+    b.tiles = {}
+    for t = 1, 4 do
+      local dt = b:CreateTexture(nil, "ARTWORK")
+      dt:SetTexture(Theme.MEDIA .. "tiles.tga")
+      dt:SetTexCoord(0, 1, 0, 1)
+      dt:SetSize(CLAIM_TILE_W, CLAIM_TILE_H)
+      dt:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -17)
+      dt:Hide()
+      b.tiles[t] = dt
+    end
+    b.claimSpec = nil
+    b:Hide()
+    self.claimButtons[i] = b
+  end
+
+  self.pool = Widgets.TilePool(view, 6, 240)
+  self.riichiMode = false
+  self.timerKey = nil
+  self.timerSeenAt = nil
+  self.timerActive = false
+  self.timerKind = nil
+  self.hintBase = ""
+  self.seatByPos = {}
+  self.view:Hide()
+  return self
+end
+
+function Table:Show()
+  if self.view then self.view:Show() end
+end
+
+function Table:Hide()
+  if self.view then self.view:Hide() end
+  self.riichiMode = false
+end
+
+function Table:ResetInteraction()
+  self.riichiMode = false
+  self.timerKey = nil
+  self.timerSeenAt = nil
+  self.timerActive = false
+  self.timerKind = nil
+  if self.dock then self:LayoutDock(nil) end
+end
+
+function Table:OnActionButton(btn)
+  if btn.actionSpec and btn.actionSpec.action then
+    self.riichiMode = false
+    self.session:RequestAction(btn.actionSpec.action)
+    self:Refresh()
+  end
+end
+
+local function setBadge(seatInfo, windChar, dealer)
+  seatInfo.wind:SetText(windChar)
+  if dealer then
+    seatInfo.windTex:SetColorTexture(0.58, 0.22, 0.16, 0.96)
+    seatInfo.wind:SetTextColor(1.0, 0.88, 0.62, 1)
+  else
+    seatInfo.windTex:SetColorTexture(0.07, 0.29, 0.25, 0.92)
+    seatInfo.wind:SetTextColor(0.96, 0.92, 0.82, 1)
+  end
+end
+
+function Table:IsSeatComputer(seat)
+  local ses = self.session
+  if not ses or not seat then return false end
+  local room = ses.room
+  if room and room.localPractice and seat ~= 1 then return true end
+  if ses.IsBotSeat and ses:IsBotSeat(seat) then return true end
+  if ses.autoSeats and ses.autoSeats[seat] then return true end
+  return false
+end
+
+function Table:IsSeatHumanDecision(seat)
+  return not self:IsSeatComputer(seat)
+end
+
+function Table:OnClaimOption(btn)
+  local sp = btn and btn.claimSpec
+  if not sp or not sp.action then return end
+  self.riichiMode = false
+  self.session:RequestAction(sp.action)
+  self:Refresh()
+end
+
+local function bigButtonStyle(style)
+  if style == "gold" then return "big_gold"
+  elseif style == "red" then return "big_red"
+  elseif style == "green" then return "big_green" end
+  return "big_dark"
+end
+
+-- Switch the dock between the compact right-blank panel (250x84, timer on top row,
+-- 56px tall controls) and the wide 1008x88 panel (when many options need more room).
+function Table:SetDockMode(compact)
+  self.dockCompact = compact and true or false
+  if not self.dock then return end
+  local x, y, w, h, bg
+  if compact then
+    x, y, w, h, bg = DOCK_COMPACT_X, DOCK_COMPACT_Y, DOCK_COMPACT_W, DOCK_COMPACT_H, "action_dock_compact.tga"
+  else
+    x, y, w, h, bg = DOCK_X, DOCK_Y, DOCK_W, DOCK_H, "action_dock.tga"
+  end
+  self.dock:ClearAllPoints()
+  self.dock:SetPoint("TOPLEFT", self.view, "TOPLEFT", x, -y)
+  self.dock:SetSize(w, h)
+  self.dockBg:SetTexture(Theme.MEDIA .. bg)
+  self.dockBg:ClearAllPoints()
+  self.dockBg:SetPoint("TOPLEFT", self.dock, "TOPLEFT", 0, 0)
+  self.dockBg:SetSize(w, h)
+  local tl = self.dockTimerLabel
+  tl:ClearAllPoints()
+  if compact then
+    tl:SetPoint("TOPLEFT", self.dock, "TOPLEFT", 8, -3)
+    tl:SetSize(w - 16, 20)
+    tl:SetFont(Theme.FONTS.BOLD, 16, "")
+  else
+    tl:SetPoint("TOPLEFT", self.dock, "TOPLEFT", DOCK_W - 160, 0)
+    tl:SetSize(DOCK_TIMER_W - 2, DOCK_H)
+    tl:SetFont(Theme.FONTS.BOLD, 20, "")
+  end
+  tl:SetJustifyH("RIGHT")
+  tl:SetJustifyV("MIDDLE")
+end
+
+-- Hide every dock button and the dock itself.
+function Table:LayoutDock()
+  for i = 1, #self.actionButtons do self.actionButtons[i]:Hide() end
+  for i = 1, #self.claimButtons do self.claimButtons[i]:Hide(); self.claimButtons[i].claimSpec = nil end
+  if self.dock then self.dock:Hide() end
+  if self.dockTimerLabel then self.dockTimerLabel:Hide() end
+  return false
+end
+
+-- Ordinary turn actions (自摸 / 立直 / 取消立直 / 暗杠 / 加杠): big centred buttons.
+function Table:LayoutDockActions(specs)
+  local buttons = self.actionButtons
+  local n = #specs
+  if n == 0 then return self:LayoutDock() end
+  for i = 1, #self.claimButtons do self.claimButtons[i]:Hide(); self.claimButtons[i].claimSpec = nil end
+  local compact = false
+  local fontSize, gap, widths, total = 20, 10, {}, 0
+  -- Try the compact right-blank dock first (one button at 20px font, two at 18px).
+  if n <= 2 then
+    local tryFont = (n == 1) and 20 or 18
+    local tryMin = (n == 1) and 136 or 115
+    local tryGap = (n == 1) and 0 or 8
+    local cw, ctotal = {}, 0
+    for i = 1, n do
+      local w = math.max(tryMin, 26 + Widgets.TextWidth(specs[i].text or "", tryFont))
+      cw[i] = w; ctotal = ctotal + w
+    end
+    if ctotal + (n - 1) * tryGap <= DOCK_COMPACT_AVAIL then
+      compact = true; fontSize = tryFont; gap = tryGap; widths = cw; total = ctotal
+    end
+  end
+  local x, top, buttonH
+  if compact then
+    self:SetDockMode(true)
+    top = 26; buttonH = COMPACT_BUTTON_H
+    x = math.floor((DOCK_COMPACT_W - (total + (n - 1) * gap)) / 2)
+  else
+    self:SetDockMode(false)
+    top = 12; buttonH = ACTION_BUTTON_H
+    local timerReserve = self.timerActive and (DOCK_TIMER_W + 8) or 8
+    local avail = DOCK_W - 24 - timerReserve
+    -- Keep buttons as large as possible; step down font/size only when many actions exist.
+    local presets = { { 20, 140, 10 }, { 18, 118, 9 }, { 16, 102, 8 }, { 15, 94, 6 } }
+    local presetGap
+    for _, preset in ipairs(presets) do
+      fontSize, presetGap = preset[1], preset[3]
+      widths, total = {}, 0
+      for i = 1, n do
+        local sp = specs[i]
+        local w = math.max(preset[2], 26 + Widgets.TextWidth(sp.text or "", fontSize))
+        widths[i] = w; total = total + w
+      end
+      gap = presetGap
+      if total + (n - 1) * gap <= avail then break end
+    end
+    if total + (n - 1) * gap > avail then
+      gap = math.max(2, math.floor((avail - total) / math.max(1, n - 1)))
+    end
+    x = 12 + math.max(0, math.floor((avail - (total + (n - 1) * gap)) / 2))
+  end
+  for i = 1, n do
+    local btn = buttons[i]
+    local sp = specs[i]
+    btn:ClearAllPoints()
+    btn:SetPoint("TOPLEFT", self.dock, "TOPLEFT", x, -top)
+    btn:SetSize(widths[i], buttonH)
+    btn.label:SetFont(Theme.FONTS.BOLD, fontSize, "")
+    btn.label:SetWidth(widths[i] - 14)
+    btn.actionSpec = sp
+    if sp.fn then
+      btn.fn = sp.fn
+    else
+      btn.fn = function()
+        if not sp.action then return end
+        self.riichiMode = false
+        self.session:RequestAction(sp.action)
+        self:Refresh()
+      end
+    end
+    Widgets.SetButton(btn, sp.text, sp.enabled ~= false, bigButtonStyle(sp.style))
+    btn:Show()
+    x = x + widths[i] + gap
+  end
+  for i = n + 1, #buttons do buttons[i]:Hide() end
+  self.dock:Show()
+  if self.timerActive then self.dockTimerLabel:Show() else self.dockTimerLabel:Hide() end
+  return true
+end
+
+-- Claim choices (荣和 / 碰 / 杠 / each chi sequence / 跳过): big cards with actual
+-- tile faces (24x32) in the same dock.
+function Table:LayoutDockClaims(options)
+  local buttons = self.claimButtons
+  if not buttons then return false end
+  if not options or #options == 0 then return self:LayoutDock() end
+  for i = 1, #self.actionButtons do self.actionButtons[i]:Hide() end
+  local n = #options
+  local gap = 6
+  local widths, total = {}, 0
+  for i = 1, n do
+    local opt = options[i]
+    local labelW = Widgets.TextWidth(opt.text or "", 16)
+    local cells = opt.cells or {}
+    local cellsW = #cells > 0 and (#cells * CLAIM_TILE_STEP - (CLAIM_TILE_STEP - CLAIM_TILE_W)) or 0
+    local w = 10 + labelW + (#cells > 0 and (5 + cellsW) or 0) + 10
+    if #cells > 0 then w = math.max(w, 86) else w = math.max(w, 94) end
+    widths[i] = w; total = total + w
+  end
+  local compact = n <= 2 and (total + (n - 1) * gap) <= DOCK_COMPACT_AVAIL
+  local x, top, buttonH, tileTop
+  if compact then
+    self:SetDockMode(true)
+    top = 26; buttonH = COMPACT_BUTTON_H; tileTop = 12
+    x = math.floor((DOCK_COMPACT_W - (total + (n - 1) * gap)) / 2)
+  else
+    self:SetDockMode(false)
+    top = 11; buttonH = CLAIM_BUTTON_H; tileTop = 17
+    local timerReserve = self.timerActive and (DOCK_TIMER_W + 8) or 8
+    local avail = DOCK_W - 24 - timerReserve
+    if total + (n - 1) * gap > avail then
+      gap = math.max(2, math.floor((avail - total) / math.max(1, n - 1)))
+    end
+    x = 12 + math.max(0, math.floor((avail - (total + (n - 1) * gap)) / 2))
+  end
+  for i = 1, n do
+    local opt = options[i]
+    local btn = buttons[i]
+    btn:ClearAllPoints()
+    btn:SetPoint("TOPLEFT", self.dock, "TOPLEFT", x, -top)
+    btn:SetSize(widths[i], buttonH)
+    local labelW = Widgets.TextWidth(opt.text or "", 16)
+    btn.label:SetFont(Theme.FONTS.BOLD, 16, "")
+    btn.label:ClearAllPoints()
+    btn.label:SetPoint("LEFT", btn, "LEFT", 10, 0)
+    btn.label:SetWidth(math.max(20, labelW + 2))
+    btn.claimSpec = opt
+    btn.tip = opt.tipTitle or opt.text
+    btn.tipLines = opt.tipLines
+    local cells = opt.cells or {}
+    for t = 1, 4 do
+      local tex = btn.tiles[t]
+      if cells[t] then
+        local u0, u1, v0, v1 = Theme.Coords(cells[t])
+        tex:SetTexCoord(u0, u1, v0, v1)
+        tex:ClearAllPoints()
+        tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 10 + labelW + 5 + (t - 1) * CLAIM_TILE_STEP, -tileTop)
+        tex:Show()
+      else
+        tex:Hide()
+      end
+    end
+    Widgets.SetButton(btn, opt.text, true, bigButtonStyle(opt.style))
+    btn:Show()
+    x = x + widths[i] + gap
+  end
+  for i = n + 1, #buttons do buttons[i]:Hide(); buttons[i].claimSpec = nil end
+  self.dock:Show()
+  if self.timerActive then self.dockTimerLabel:Show() else self.dockTimerLabel:Hide() end
+  return true
+end
+
+function Table:SeatSubText(st, seat, absolute)
+  local ses = self.session
+  local room = ses.room
+  local parts = {}
+  if (room.localPractice and seat ~= 1) or (ses.IsBotSeat and ses:IsBotSeat(seat)) then parts[#parts + 1] = "电脑"
+  elseif ses.autoSeats and ses.autoSeats[seat] then parts[#parts + 1] = "托管" end
+  if (st.riichi[seat] or 0) > 0 then parts[#parts + 1] = st.riichi[seat] == 2 and "两立直" or "立直" end
+  if st.phase == "discard" and st.turnSeat == seat then parts[#parts + 1] = "行动中" end
+  -- Never label other seats as "响应中": knowing somebody is considering a call
+  -- would leak hand information. Only the public discarder is marked.
+  if st.phase == "claim" and st.pending and st.pending.from == seat then parts[#parts + 1] = "出牌" end
+  if st.dealerSeat == seat then parts[#parts + 1] = "庄" end
+  if not room.localPractice and room.hostId == room.members[seat] then parts[#parts + 1] = "房主" end
+  return table.concat(parts, " · ")
+end
+
+function Table:DrawMiniTiles(st, seat, startX, startY, cols, mw, mh, stepX, stepY, aka, pool, doraTypes)
+  local c, r = 0, 0
+  local backs = #st.hands[seat]
+  for i = 1, backs do
+    if c >= cols then c = 0; r = r + 1 end
+    pool:Add({
+      cell = Theme.CELL_BACK, x = startX + c * stepX, y = startY + r * stepY, w = mw, h = mh,
+      tipTitle = "手牌", tipLines = { "对手的暗牌" },
+    })
+    c = c + 1
+  end
+  local melds = st.melds[seat]
+  for mi = 1, #melds do
+    local m = melds[mi]
+    if c > 0 then c = c + 1 end
+    if c >= cols then c = 0; r = r + 1 end
+    for ti = 1, #m.tiles do
+      if c >= cols then c = 0; r = r + 1 end
+      local id = m.tiles[ti]
+      local badge, isTypeDora, isAka = doraMark(id, aka, doraTypes)
+      local lines = { "副露 · " .. (MELD_LABEL[m.kind] or "鸣牌") }
+      local dtip = doraTip(isTypeDora, isAka)
+      if dtip then lines[#lines + 1] = dtip end
+      pool:Add({
+        cell = Theme.CellForTile(id, aka, false), x = startX + c * stepX, y = startY + r * stepY, w = mw, h = mh,
+        dora = badge,
+        tipTitle = Hand.tileName(id, aka), tipLines = lines,
+      })
+      c = c + 1
+    end
+  end
+end
+
+function Table:Refresh()
+  local ses = self.session
+  local st = ses.game and ses.game.state
+  local room = ses.room
+  if not st or not room then return end
+  local mySeat = ses.mySeat
+  local base = mySeat or 1
+  local posSeat = { bottom = base, right = relSeat(base, 1), top = relSeat(base, 2), left = relSeat(base, 3) }
+  self.seatByPos = posSeat
+  local aka = st.rules.aka
+  local doraTypes = buildDoraTypes(st.doraIndicators)
+  local pool = self.pool
+  pool:Begin()
+
+  -- Centre console
+  self.roundLabel:SetText(roundName(st))
+  local activeTag = ""
+  if st.phase == "discard" and st.turnSeat then
+    local offset = (st.turnSeat - st.dealerSeat) % 4
+    activeTag = " · " .. (NS.WINDS[offset + 1] or "东") .. "家行动"
+  -- No "鸣牌中" / waiting tag here: the table must not reveal that a call window is open.
+  elseif st.phase == "handEnd" then activeTag = " · 本局结束"
+  elseif st.phase == "gameEnd" then activeTag = " · 终局" end
+  self.wallLabel:SetText("余牌 " .. tostring(#st.liveWall) .. activeTag)
+  self.honbaLabel:SetText("本场 " .. tostring(st.honba))
+  self.sticksLabel:SetText("供托 " .. tostring(st.riichiSticks))
+  local dora = st.doraIndicators or {}
+  local dn = math.min(#dora, 5)
+  local dx = 468 + (5 - dn) * 10
+  for i = 1, dn do
+    local id = dora[i]
+    local typ = Hand.typeOf(id)
+    pool:Add({
+      cell = Theme.CellForTile(id, aka, false), x = dx + (i - 1) * 21, y = 342, w = 20, h = 27,
+      tipTitle = "宝牌指示牌 · " .. Hand.tileName(id, aka),
+      tipLines = { "宝牌为 " .. TILES[NS.DORA_NEXT[typ]].name .. "；每张加 1 番（里宝牌仅立直和牌时翻开）" },
+    })
+  end
+
+  -- Player panels
+  for pos, cfg in pairs({
+    top = { miniX = 452, miniY = 71, cols = 13, mw = 20, mh = 27, sx = 21, sy = 30 },
+    left = { miniX = 33, miniY = 250, cols = 5, mw = 21, mh = 28, sx = 23, sy = 30 },
+    right = { miniX = 882, miniY = 250, cols = 5, mw = 21, mh = 28, sx = 23, sy = 30 },
+  }) do
+    local seat = posSeat[pos]
+    local info = self.pos[pos]
+    local windIdx = (seat - st.dealerSeat) % 4 + 1
+    setBadge(info, NS.WINDS[windIdx], windIdx == 1)
+    info.name:SetText(ses:GetSeatDisplayName(seat))
+    local score = st.scores[seat] or 0
+    info.score:SetText(Util.comma(score))
+    info.score:SetTextColor(score < 0 and Theme.C.red[1] or Theme.C.gold[1], score < 0 and Theme.C.red[2] or Theme.C.gold[2], score < 0 and Theme.C.red[3] or Theme.C.gold[3], 1)
+    info.sub:SetText(self:SeatSubText(st, seat, true))
+    self:DrawMiniTiles(st, seat, cfg.miniX, cfg.miniY, cfg.cols, cfg.mw, cfg.mh, cfg.sx, cfg.sy, aka, pool, doraTypes)
+  end
+  -- Absolute bottom seat info
+  local binfo = self.pos.bottom
+  local bseat = posSeat.bottom
+  local bWind = (bseat - st.dealerSeat) % 4 + 1
+  setBadge(binfo, NS.WINDS[bWind], bWind == 1)
+  binfo.name:SetText(ses:GetSeatDisplayName(bseat))
+  local bscore = st.scores[bseat] or 0
+  binfo.score:SetText(Util.comma(bscore))
+  binfo.score:SetTextColor(bscore < 0 and Theme.C.red[1] or Theme.C.gold[1], bscore < 0 and Theme.C.red[2] or Theme.C.gold[2], bscore < 0 and Theme.C.red[3] or Theme.C.gold[3], 1)
+  binfo.sub:SetText(self:SeatSubText(st, bseat, true))
+
+  -- Rivers
+  local function drawRiver(seat, cfg)
+    local list, col = {}, 0
+    local entries = st.discards[seat] or {}
+    for i = 1, #entries do if not entries[i].called then list[#list + 1] = entries[i] end end
+    for i = 1, math.min(#list, cfg.max) do
+      local e = list[i]
+      local idx = i - 1
+      local x, y
+      if cfg.kind == "h" then
+        local c, r = idx % 7, math.floor(idx / 7)
+        x = cfg.x0 + c * 29
+        y = cfg.y0 + r * cfg.dy
+      else
+        local c, r = math.floor(idx / 6), idx % 6
+        x = cfg.x0 + c * cfg.dx
+        y = cfg.y0 + r * 39
+      end
+      local badge, isTypeDora, isAka = doraMark(e.tile, aka, doraTypes)
+      local lines = { e.riichi and "立直宣言牌" or "牌河弃牌" }
+      local dtip = doraTip(isTypeDora, isAka)
+      if dtip then lines[#lines + 1] = dtip end
+      pool:Add({
+        cell = Theme.CellForTile(e.tile, aka, false), x = x, y = y, w = RIVER_W, h = RIVER_H, mark = e.riichi or false,
+        dora = badge,
+        tipTitle = Hand.tileName(e.tile, aka),
+        tipLines = lines,
+      })
+      col = col + 1
+    end
+  end
+  drawRiver(posSeat.top, { kind = "h", x0 = 405, y0 = 142, dy = 40, max = 28 })
+  drawRiver(posSeat.bottom, { kind = "h", x0 = 405, y0 = 520, dy = -40, max = 28 })
+  drawRiver(posSeat.left, { kind = "v", x0 = 258, y0 = 236, dx = 31, max = 24 })
+  drawRiver(posSeat.right, { kind = "v", x0 = 764, y0 = 236, dx = -31, max = 24 })
+
+  -- Interaction state
+  local allowed = mySeat and ses.game:getActions(mySeat) or {}
+  local discardSet, riichiSet, riichiList, tsumoAction, ankanList, kakanList = {}, {}, {}, nil, {}, {}
+  local claimActions, hasPass = {}, false
+  for i = 1, #allowed do
+    local a = allowed[i]
+    if a.type == "discard" then discardSet[a.tile] = a
+    elseif a.type == "riichi" then riichiSet[a.tile] = a; riichiList[#riichiList + 1] = a
+    elseif a.type == "tsumo" then tsumoAction = a
+    elseif a.type == "ankan" then ankanList[#ankanList + 1] = a
+    elseif a.type == "kakan" then kakanList[#kakanList + 1] = a
+    elseif st.phase == "claim" and (a.type == "ron" or a.type == "pon" or a.type == "kan" or a.type == "chi" or a.type == "pass") then
+      claimActions[#claimActions + 1] = a
+      if a.type == "pass" then hasPass = true end
+    end
+  end
+  if self.riichiMode and (st.phase ~= "discard" or st.turnSeat ~= mySeat or #riichiList == 0) then self.riichiMode = false end
+
+  local specs = {}
+  local promptText, hintBase = "", ""
+  local now = self.app:Now()
+
+  -- Hand tiles and own melds
+  if mySeat and st.hands[mySeat] then
+    local hand = Util.arrayCopy(st.hands[mySeat])
+    local melds = st.melds[mySeat] or {}
+    local drawnId = nil
+    if st.phase == "discard" and st.turnSeat == mySeat and st.drawnTile then
+      for i = 1, #hand do if hand[i] == st.drawnTile then table.remove(hand, i); drawnId = st.drawnTile; break end end
+    end
+    -- compute widths
+    local meldCount = #melds
+    local meldTotal = 0
+    for i = 1, meldCount do
+      meldTotal = meldTotal + #melds[i].tiles * MELD_STEP - (MELD_STEP - MELD_W)
+      if i > 1 then meldTotal = meldTotal + 6 end
+    end
+    local handTotal = 0
+    for i = 1, #hand do handTotal = handTotal + HAND_STEP end
+    if drawnId then handTotal = handTotal + 12 + HAND_W end
+    if #hand > 0 and not drawnId then handTotal = handTotal - (HAND_STEP - HAND_W) end
+    local gap = (meldCount > 0 and handTotal > 0) and 16 or 0
+    local total = meldTotal + gap + handTotal
+    local cursor = math.floor(512 - total / 2)
+    local handY = 601
+    local meldY = 610
+    -- melds
+    for mi = 1, meldCount do
+      local m = melds[mi]
+      for ti = 1, #m.tiles do
+        local id = m.tiles[ti]
+        local badge, isTypeDora, isAka = doraMark(id, aka, doraTypes)
+        local lines = { "副露 · " .. (MELD_LABEL[m.kind] or "鸣牌") }
+        local dtip = doraTip(isTypeDora, isAka)
+        if dtip then lines[#lines + 1] = dtip end
+        pool:Add({
+          cell = Theme.CellForTile(id, aka, false), x = cursor, y = meldY, w = MELD_W, h = MELD_H,
+          dora = badge,
+          tipTitle = Hand.tileName(id, aka), tipLines = lines,
+        })
+        cursor = cursor + MELD_STEP
+      end
+      cursor = cursor - (MELD_STEP - MELD_W) + 6
+    end
+    if meldCount > 0 then cursor = cursor - 6 + gap end
+    -- hand
+    local meldCountAll = #melds
+    local function addHandTile(id, x, isDrawn)
+      local canDiscard = discardSet[id] ~= nil and not self.riichiMode
+      local canRiichi = riichiSet[id] ~= nil and self.riichiMode
+      local clickable = canDiscard or canRiichi
+      local action = canRiichi and riichiSet[id] or discardSet[id]
+      local lines = {}
+      if self.riichiMode then
+        if canRiichi then lines[#lines + 1] = "点击立直并打出此牌" else lines[#lines + 1] = "不能以此牌立直" end
+      elseif canDiscard then
+        lines[#lines + 1] = "点击打出"
+        -- show waits after discard when it is our turn
+        if st.phase == "discard" and st.turnSeat == mySeat then
+          local c = Hand.idsToCounts(st.hands[mySeat]); c[Hand.typeOf(id)] = c[Hand.typeOf(id)] - 1
+          local waits = Hand.getWaits(c, meldCountAll)
+          if #waits > 0 then lines[#lines + 1] = "打出后听：" .. Hand.waitsNames(waits, "、") else lines[#lines + 1] = "打出后不听牌" end
+        end
+      else
+        lines[#lines + 1] = st.riichi[mySeat] > 0 and "立直中：仅能摸切刚摸到的牌" or "当前不能打出此牌"
+      end
+      if not self.riichiMode and riichiSet[id] and st.phase == "discard" and st.turnSeat == mySeat then lines[#lines + 1] = "可立直" end
+      local badge, isTypeDora, isAka = doraMark(id, aka, doraTypes)
+      local dtip = doraTip(isTypeDora, isAka)
+      if dtip then lines[#lines + 1] = dtip end
+      local onClick, onRight
+      if clickable then
+        onClick = function()
+          if not action then return end
+          if canRiichi then self.riichiMode = false end
+          ses:RequestAction(action)
+          self:Refresh()
+        end
+      end
+      if self.riichiMode then
+        onRight = function() self.riichiMode = false; self:Refresh() end
+      end
+      pool:Add({
+        cell = Theme.CellForTile(id, aka, false), x = x, y = handY, w = HAND_W, h = HAND_H,
+        dora = badge,
+        glow = canRiichi and self.riichiMode or false,
+        dim = (self.riichiMode and not canRiichi) or false,
+        alpha = (self.riichiMode and not canRiichi) and 0.55 or 1,
+        tipTitle = Hand.tileName(id, aka), tipLines = lines,
+        onClick = onClick, onRightClick = onRight,
+        meta = action, tileId = id,
+      })
+    end
+    for i = 1, #hand do
+      addHandTile(hand[i], cursor, false)
+      cursor = cursor + HAND_STEP
+    end
+    if drawnId then
+      cursor = cursor + 12
+      addHandTile(drawnId, cursor, true)
+    end
+  end
+
+  -- Action bar and prompts
+  local claimOptions = {}
+  if st.phase == "discard" and mySeat and st.turnSeat == mySeat then
+    if tsumoAction then specs[#specs + 1] = { text = "自摸", style = "gold", action = tsumoAction } end
+    if #riichiList > 0 then
+      if not self.riichiMode then
+        specs[#specs + 1] = { text = "立直", style = "green", fn = function() self.riichiMode = true; self.prompt:SetText("立直：点击发光的牌打出"); self:Refresh() end }
+      else
+        specs[#specs + 1] = { text = "取消立直", style = "dark", fn = function() self.riichiMode = false; self:Refresh() end }
+      end
+    end
+    for i = 1, #ankanList do
+      local a = ankanList[i]
+      specs[#specs + 1] = { text = "暗杠 " .. TILES[a.tile].name, style = "green", action = a }
+    end
+    for i = 1, #kakanList do
+      local a = kakanList[i]
+      specs[#specs + 1] = { text = "加杠 " .. Hand.tileName(a.tile, aka), style = "green", action = a }
+    end
+    if self.riichiMode then promptText = "立直模式：点击发光的牌打出 · 右键取消"
+    elseif #specs > 0 then promptText = "选择操作，或点击手牌打出"
+    else promptText = "请选择一张手牌打出" end
+    hintBase = self.riichiMode and "立直中" or ((st.riichi[mySeat] or 0) > 0 and "立直 · 只能摸切" or "你的回合")
+  elseif st.phase == "claim" then
+    if #claimActions > 0 then
+      local by = {}
+      for i = 1, #claimActions do by[claimActions[i].type] = claimActions[i] end
+      local p = st.pending
+      local claimedTile = p and p.tile or 0
+      local claimedTyp = Hand.typeOf(claimedTile)
+      local claimedName = TILES[claimedTyp] and TILES[claimedTyp].name or "?"
+      local claimedCell = Theme.CellForTile(claimedTile, aka, false)
+      if by.ron then
+        claimOptions[#claimOptions + 1] = {
+          text = "荣和", style = "gold", action = by.ron, cells = { claimedCell },
+          tipTitle = "荣和 · " .. claimedName,
+          tipLines = { "点击荣和：" .. claimedName .. "（放铳者的弃牌）" },
+        }
+      end
+      if by.pon then
+        claimOptions[#claimOptions + 1] = {
+          text = "碰", style = "green", action = by.pon, cells = { claimedCell, claimedCell, claimedCell },
+          tipTitle = "碰 · " .. claimedName .. " ×3",
+          tipLines = { "点击用手中两张 " .. claimedName .. " 碰出（三张同牌）" },
+        }
+      end
+      if by.kan then
+        claimOptions[#claimOptions + 1] = {
+          text = "杠", style = "green", action = by.kan, cells = { claimedCell, claimedCell, claimedCell, claimedCell },
+          tipTitle = "明杠 · " .. claimedName .. " ×4",
+          tipLines = { "点击用手中三张 " .. claimedName .. " 开明杠（四张同牌）" },
+        }
+      end
+      local chis = {}
+      for i = 1, #claimActions do if claimActions[i].type == "chi" then chis[#chis + 1] = claimActions[i] end end
+      table.sort(chis, function(a, b) return a.seq < b.seq end)
+      local claimedSuit, claimedNum = Hand.suitOf(claimedTyp), Hand.numOf(claimedTyp)
+      for i = 1, #chis do
+        local a = chis[i]
+        local cells, names = {}, {}
+        for n = a.seq, a.seq + 2 do
+          local typ = Hand.tileFrom(claimedSuit, n)
+          cells[#cells + 1] = (n == claimedNum) and claimedCell or Theme.CellForType(typ, false, aka)
+          names[#names + 1] = TILES[typ] and TILES[typ].name or "?"
+        end
+        claimOptions[#claimOptions + 1] = {
+          text = "吃", style = "green", action = a, cells = cells,
+          tipTitle = "吃 · " .. table.concat(names, " "),
+          tipLines = { "点击选择此顺子：" .. table.concat(names, " ") .. "（含 " .. claimedName .. "）" },
+        }
+      end
+      claimOptions[#claimOptions + 1] = {
+        text = "跳过", style = "dark", action = { type = "pass" }, cells = {},
+        tipTitle = "跳过 / 不鸣牌",
+        tipLines = { "放弃本次吃、碰、杠、荣和" },
+      }
+      promptText = "可以鸣牌：请选择"
+      hintBase = "请响应"
+    else
+      -- I have no pending call choice: show nothing at all. No waiting-for-other-
+      -- players / bot text, no call clock and no dock; calls stay private.
+      promptText = ""; hintBase = ""
+    end
+  elseif st.phase == "discardPause" then
+    -- Host-timed 1-3 s pause after every discard: neutral state, nothing revealed.
+    promptText = ""; hintBase = ""
+  elseif st.phase == "discard" then
+    promptText = "等待 " .. ses:GetSeatDisplayName(st.turnSeat) .. " 出牌…"
+    if self:IsSeatComputer(st.turnSeat) then
+      local bot = ses.IsBotSeat and ses:IsBotSeat(st.turnSeat) or false
+      hintBase = bot and "电脑思考中" or "托管思考中"
+    else
+      hintBase = "等待出牌"
+    end
+  elseif st.phase == "handEnd" then
+    promptText = ""; hintBase = "本局结束"
+  elseif st.phase == "gameEnd" then
+    promptText = ""; hintBase = "终局"
+  else
+    promptText = ""; hintBase = ""
+  end
+  if not mySeat then
+    promptText = "观战中 · 仅显示公开信息"
+    hintBase = "观战"
+  end
+  self.hintBase = hintBase
+
+  -- Decision clock tracking: 5 s short consideration + 20 s long consideration.
+  -- Human discard turns and call windows are both timed; bots / auto seats keep
+  -- their own quick AI timers and therefore show no human countdown.
+  local tkey, tactive, tkind
+  if st.phase == "discard" and st.turnSeat then
+    local ds = st.discards[st.turnSeat] or {}
+    tkey = "d:" .. tostring(st.handSerial or 0) .. ":" .. tostring(st.turnSeat) .. ":" .. tostring(#(st.liveWall or {})) .. ":" .. tostring(st.drawnTile or "-") .. ":" .. tostring(#ds)
+    tkind = "discard"
+    tactive = self:IsSeatHumanDecision(st.turnSeat)
+  elseif st.phase == "claim" and st.pending then
+    local p = st.pending
+    -- Only my own unresponded call choice gets a clock at all; never track or
+    -- show a countdown because some other human / bot might still be deciding.
+    if mySeat and self:IsSeatHumanDecision(mySeat) and p.actions[mySeat] and not p.responses[mySeat] then
+      tkey = "c:" .. tostring(st.claimSerial) .. ":" .. tostring(p.kind) .. ":" .. tostring(p.from) .. ":" .. tostring(p.tile)
+      tkind = "claim"
+      tactive = true
+    end
+  end
+  self.timerKind = tkey and tkind or nil
+  self.timerActive = tkey ~= nil and tactive == true
+  if tkey then
+    if self.timerKey ~= tkey then self.timerKey = tkey; self.timerSeenAt = now end
+  else
+    self.timerKey = nil; self.timerSeenAt = nil
+  end
+
+  local hasClaimDock = #claimOptions > 0 and mySeat ~= nil
+  if hasClaimDock then
+    self:LayoutDockClaims(claimOptions)
+    self.hintLabel:Hide()
+  elseif #specs > 0 then
+    self:LayoutDockActions(specs)
+    self.hintLabel:Hide()
+  else
+    self:LayoutDock()
+    self.hintLabel:Show()
+  end
+  self.prompt:SetText(promptText)
+  if promptText ~= "" then self.prompt:Show() else self.prompt:Hide() end
+
+  -- Footer
+  self.footerLeft:SetText(mySeat and "左键出牌 · 立直模式下右键取消 · 立直后仅可摸切 / 自摸" or "观战模式 · 只显示公开牌河、副露与牌数")
+  local ruleTag = st.rules.length == "tonpuusen" and "东风战" or "半庄战"
+  if room.localPractice then
+    self.footerRight:SetText("单机练习 · " .. ruleTag .. " · 输入 /mj 可收起窗口")
+  else
+    self.footerRight:SetText("房间 " .. room.roomId .. " · 房主 " .. ses:GetHostName() .. " · " .. ruleTag)
+  end
+
+  pool:Finish()
+  self:UpdateClock(now)
+end
+
+-- Lightweight clock tracking called every tick even while the window is hidden.
+-- It keeps timerSeenAt from the moment a decision actually appeared, so reopening
+-- the window shows the true remaining time instead of restarting the countdown.
+function Table:ObserveDecision(now)
+  local ses = self.session
+  if not ses or not ses.game or not ses.room then return end
+  local st = ses.game.state
+  local mySeat = ses.mySeat
+  local tkey, tactive, tkind
+  if st.phase == "discard" and st.turnSeat then
+    local ds = st.discards[st.turnSeat] or {}
+    tkey = "d:" .. tostring(st.handSerial or 0) .. ":" .. tostring(st.turnSeat) .. ":" .. tostring(#(st.liveWall or {})) .. ":" .. tostring(st.drawnTile or "-") .. ":" .. tostring(#ds)
+    tkind = "discard"
+    tactive = self:IsSeatHumanDecision(st.turnSeat)
+  elseif st.phase == "claim" and st.pending then
+    local p = st.pending
+    if mySeat and self:IsSeatHumanDecision(mySeat) and p.actions[mySeat] and not p.responses[mySeat] then
+      tkey = "c:" .. tostring(st.claimSerial) .. ":" .. tostring(p.kind) .. ":" .. tostring(p.from) .. ":" .. tostring(p.tile)
+      tkind = "claim"
+      tactive = true
+    end
+  end
+  if tkey then
+    if self.timerKey ~= tkey or not self.timerSeenAt then self.timerKey = tkey; self.timerSeenAt = now end
+  else
+    self.timerKey = nil; self.timerSeenAt = nil
+  end
+  self.timerKind = tkey and tkind or nil
+  self.timerActive = tkey ~= nil and tactive == true
+end
+
+-- Returns both the countdown text and its phase ("short" | "long" | "over").
+function Table:ThinkClockText(now)
+  if not self.timerActive or not self.timerSeenAt then return nil end
+  local short = NS.SHORT_THINK_TIME or 5.0
+  local long = NS.LONG_THINK_TIME or 20.0
+  local total = NS.THINK_TOTAL_TIME or (short + long)
+  local elapsed = now - self.timerSeenAt
+  if elapsed < 0 then elapsed = 0 end
+  if elapsed < short then
+    return "短考 " .. string.format("%.1fs", math.max(0, short - elapsed)), "short"
+  end
+  local rem = total - elapsed
+  if rem <= 0 then return "长考 0.0s", "over" end
+  return "长考 " .. string.format("%.1fs", rem), "long"
+end
+
+function Table:UpdateClock(now)
+  if not self.view or not self.view:IsShown() then return end
+  local text, phase = self:ThinkClockText(now)
+  local hint = self.hintBase or ""
+  if text then hint = (hint ~= "" and (hint .. " · " .. text) or text) end
+  local color = Theme.C.cream
+  if phase == "long" then color = Theme.C.orange elseif phase == "over" then color = Theme.C.red end
+  self.hintLabel:SetText(hint)
+  self.hintLabel:SetTextColor(color[1], color[2], color[3], 1)
+  if self.dock and self.dock:IsShown() then
+    if self.timerActive and text then
+      self.dockTimerLabel:SetText(text)
+      local c = Theme.C.goldBright
+      if phase == "long" then c = Theme.C.orange elseif phase == "over" then c = Theme.C.red end
+      self.dockTimerLabel:SetTextColor(c[1], c[2], c[3], 1)
+      self.dockTimerLabel:Show()
+    else
+      self.dockTimerLabel:Hide()
+    end
+  elseif self.dockTimerLabel then
+    self.dockTimerLabel:Hide()
+  end
+end
+
+return Table

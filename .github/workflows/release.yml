@@ -1,0 +1,45 @@
+name: Release
+
+# Push an annotated version tag (for example: git tag -a v1.0.6 -m "Riichi Table 1.0.6" && git push origin v1.0.6).
+# BigWigsMods/packager then:
+#   1. builds RiichiTable from .pkgmeta,
+#   2. creates a GitHub Release with the zip attached (needs contents: write),
+#   3. uploads the same zip to CurseForge when both CF_API_TOKEN and the TOC's
+#      ## X-Curse-Project-ID are configured. Without them it releases on GitHub only.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Verify tag matches addon version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VER=$(sed -n 's/^NS\.VERSION = "\([^"]*\)"/\1/p' RiichiTable/Core/Constants.lua | head -1)
+          TOC=$(sed -n 's/^## Version: //p' RiichiTable/RiichiTable.toc | head -1 | tr -d '\r')
+          echo "tag=$TAG  Constants.lua=$VER  TOC=$TOC"
+          test -n "$TAG" && test "$TAG" = "$VER" && test "$TAG" = "$TOC"
+
+      - name: Ensure zip is available for packager
+        run: command -v zip >/dev/null || (sudo apt-get update && sudo apt-get install -y zip)
+
+      - name: Build and publish with BigWigsMods/packager
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
