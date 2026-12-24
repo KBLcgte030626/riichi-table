@@ -259,5 +259,139 @@ gameSeats[2] = "队友甲"
 App.session.game = oldGame
 SlashCmdList.RIICHITABLE("voice ensemble")
 
+-- UI scale controls: header layout, click +/- and reset, slash commands, persistence, resolution cap.
+do
+  local function clickUI(btn)
+    assert(btn and btn.scripts and btn.scripts.OnClick, "missing clickable button")
+    btn.scripts.OnClick(btn, "LeftButton")
+  end
+  App:ApplyPosition(false)
+  check(App.scaleDownBtn and App.scaleLabel and App.scaleUpBtn and App.helpYakuBtn, "scale controls and yaku help button exist")
+  check(App.scaleLabel.label:GetText() == "UI 100%" and App:GetUIScale() == 100 and App.activeUIScale == 100, "UI scale defaults to 100%")
+  check(App.scaleDownBtn:IsShown() and App.scaleLabel:IsShown() and App.scaleUpBtn:IsShown(), "top-right scale controls are shown")
+  local x1, x2, x3 = App.scaleDownBtn:GetLeft(), App.scaleLabel:GetLeft(), App.scaleUpBtn:GetLeft()
+  local w1, w2, w3 = App.scaleDownBtn:GetWidth(), App.scaleLabel:GetWidth(), App.scaleUpBtn:GetWidth()
+  check(x1 + w1 <= x2 and x2 + w2 <= x3 and x3 + w3 <= App.helpBtn:GetLeft(), "scale controls fit left of header buttons without overlap")
+  check(App.helpYakuBtn.label:GetText() == "役种一览", "help panel has yaku list button")
+  local oldW, oldH = UIParent.GetWidth, UIParent.GetHeight
+  UIParent.GetWidth = function() return 1920 end
+  UIParent.GetHeight = function() return 1080 end
+  App:ApplyPosition(false)
+  check(App.uiMaxPercent == 148 and App:GetUIScale() == 100 and math.abs(App.root.scale - 1.0) < 1e-9, "1920x1080 max zoom is 148% and base UI is 100%", App.uiMaxPercent)
+  clickUI(App.scaleUpBtn)
+  check(App:GetUIScale() == 110 and App.db.uiScale == 110 and App.scaleLabel.label:GetText() == "UI 110%" and math.abs(App.root.scale - 1.10) < 1e-9, "scale + button enlarges to 110% and persists")
+  clickUI(App.scaleDownBtn)
+  check(App:GetUIScale() == 100 and App.db.uiScale == 100 and math.abs(App.root.scale - 1.0) < 1e-9, "scale - button shrinks back to 100%")
+  SlashCmdList.RIICHITABLE("scale 130")
+  check(App:GetUIScale() == 130 and App.db.uiScale == 130 and App.scaleLabel.label:GetText() == "UI 130%" and math.abs(App.root.scale - 1.30) < 1e-9, "/mj scale 130 sets 130%")
+  SlashCmdList.RIICHITABLE("scale 200")
+  check(App:GetUIScale() == 148 and App.db.uiScale == 148 and App.scaleLabel.label:GetText() == "UI 148%" and math.abs(App.root.scale - 1.48) < 1e-9, "/mj scale clamps to resolution maximum 148%")
+  clickUI(App.scaleUpBtn)
+  check(App:GetUIScale() == 148, "scale + stops at resolution maximum")
+  SlashCmdList.RIICHITABLE("scale 10")
+  check(App:GetUIScale() == 60 and App.db.uiScale == 60 and App.scaleLabel.label:GetText() == "UI 60%" and math.abs(App.root.scale - 0.60) < 1e-9, "/mj scale clamps to minimum 60%")
+  SlashCmdList.RIICHITABLE("scale reset")
+  check(App:GetUIScale() == 100 and App.db.uiScale == 100 and App.root.scale == 1, "/mj scale reset restores 100%")
+  SlashCmdList.RIICHITABLE("scale down")
+  check(App:GetUIScale() == 90 and math.abs(App.root.scale - 0.90) < 1e-9, "/mj scale down lowers by 10%")
+  clickUI(App.scaleLabel)
+  check(App:GetUIScale() == 100 and App.db.uiScale == 100, "clicking UI% label resets to 100%")
+  SlashCmdList.RIICHITABLE("scale 80")
+  App:HideWindow()
+  check(not App.root:IsShown(), "hide window before persistence check")
+  App:ShowWindow()
+  check(App.root:IsShown() and App:GetUIScale() == 80 and App.db.uiScale == 80 and math.abs(App.root.scale - 0.80) < 1e-9, "UI scale persists across hide/show")
+  SlashCmdList.RIICHITABLE("scale reset")
+  UIParent.GetWidth, UIParent.GetHeight = oldW, oldH
+  App:ApplyPosition(true)
+  check(App.uiMaxPercent == 100 and App:GetUIScale() == 100 and math.abs(App.root.scale - (668 / 704)) < 1e-6, "default resolution caps scale at 100% (auto-fit baseline)", App.uiMaxPercent .. "/" .. tostring(App.root.scale))
+end
+
+-- Yaku encyclopedia: help button opens overlay, pages, complete example tile counts, wrap, close, slash.
+do
+  local function clickUI(btn)
+    assert(btn and btn.scripts and btn.scripts.OnClick, "missing clickable button")
+    btn.scripts.OnClick(btn, "LeftButton")
+  end
+  local function visibleTiles()
+    local n = 0
+    for _, item in ipairs(App.yaku.pool.items) do if item.frame:IsShown() then n = n + 1 end end
+    return n
+  end
+  App:ToggleHelp(true)
+  check(App.helpFrame:IsShown() and App.helpYakuBtn:IsShown(), "help overlay opens with yaku button visible")
+  clickUI(App.helpYakuBtn)
+  check(App.yaku:IsShown() and App.yaku.page == 1, "clicking 役种一览 opens yaku encyclopedia")
+  check(App.yaku.pageText:GetText():find("第 1 / 11 页", 1, true) ~= nil and App.yaku.pageText:GetText():find("一番役 ①", 1, true) ~= nil, "yaku page indicator shows page 1 of 11", App.yaku.pageText:GetText())
+  check(App.yaku.rows[1].name:GetText() == "立直" and App.yaku.rows[2].name:GetText() == "平和" and App.yaku.rows[3].name:GetText() == "断幺九" and App.yaku.rows[4].name:GetText() == "一杯口", "yaku page 1 lists expected yaku names")
+  check(App.yaku.rows[1].tag:GetText() == "1番" and App.yaku.rows[1].desc:GetText():find("1000", 1, true) ~= nil, "yaku rows show han tag and text description")
+  check(visibleTiles() == 56, "yaku page 1 renders 4 complete 14-tile hands", visibleTiles())
+  clickUI(App.yaku.nextBtn)
+  check(App.yaku.page == 2 and App.yaku.pageText:GetText():find("第 2 / 11 页", 1, true) ~= nil and App.yaku.rows[1].name:GetText() == "役牌", "yaku next button advances to page 2")
+  clickUI(App.yaku.prevBtn)
+  check(App.yaku.page == 1, "yaku prev button returns to page 1")
+  clickUI(App.yaku.prevBtn)
+  check(App.yaku.page == 11 and App.yaku.pageText:GetText():find("役满 ⑤", 1, true) ~= nil, "yaku prev from page 1 wraps to page 11")
+  check(App.yaku.rows[1].name:GetText() == "字一色" and App.yaku.rows[2].name:GetText() == "清老头" and App.yaku.rows[3].name:GetText() == "绿一色" and not App.yaku.rows[4].name:IsShown(), "yaku last page has three entries and hides unused row")
+  check(visibleTiles() == 42, "yaku last page renders three 14-tile hands", visibleTiles())
+  clickUI(App.yaku.nextBtn)
+  check(App.yaku.page == 1, "yaku next wraps from last page to page 1")
+  App.yaku:Open(9)
+  check(App.yaku.rows[1].name:GetText() == "四暗刻" and App.yaku.rows[2].name:GetText() == "四暗刻单骑" and App.yaku.rows[2].tag:GetText() == "双倍役满" and App.yaku.rows[3].name:GetText() == "四杠子", "yaku page 9 includes double yakuman and four kans")
+  check(visibleTiles() == 46, "yaku page 9 renders 14 + 14 + 18 = 46 tiles", visibleTiles())
+  App.yaku:Open(10)
+  check(App.yaku.rows[1].name:GetText() == "大三元" and App.yaku.rows[3].name:GetText() == "大四喜" and App.yaku.rows[3].tag:GetText() == "双倍役满", "yaku page 10 groups dragons and winds")
+  clickUI(App.yaku.closeBtn)
+  check(not App.yaku:IsShown() and App.helpFrame:IsShown(), "closing yaku returns to help panel")
+  SlashCmdList.RIICHITABLE("yaku")
+  check(App.yaku:IsShown() and App.yaku.page == 1, "/mj yaku opens yaku encyclopedia")
+  App:HideWindow()
+  check(not App.yaku:IsShown() and not App.helpFrame:IsShown(), "hiding window also hides yaku overlay")
+  SlashCmdList.RIICHITABLE("yaku")
+  check(App.root:IsShown() and App.yaku:IsShown(), "/mj yaku reopens window and overlay")
+  App:ToggleHelp(false)
+  check(not App.yaku:IsShown() and not App.helpFrame:IsShown(), "closing help also closes yaku overlay")
+end
+
+-- Kyuushu kyuuhai action button in the real table UI + abortive draw result overlay.
+do
+  local function clickUI(btn)
+    assert(btn and btn.scripts and btn.scripts.OnClick, "missing clickable button")
+    btn.scripts.OnClick(btn, "LeftButton")
+  end
+  local cid = function(t, copy) return (t - 1) * 4 + ((copy or 1) - 1) end
+  local seats = { "测试者", "队友甲", "队友乙", "某人" }
+  local g = UI.Game.new(424242, seats, { length = "tonpuusen", aka = false, kuitan = true, startScore = 25000 })
+  local st = g.state
+  st.phase = "discard"; st.turnSeat = 1; st.dealerSeat = 1; st.roundWind = 0; st.handNumber = 1; st.honba = 0; st.riichiSticks = 0
+  st.scores = { 25000, 25000, 25000, 25000 }
+  local kt = {}
+  for _, t in ipairs({ 1, 9, 10, 18, 19, 27, 28, 29, 30, 31, 32, 33, 34, 2 }) do kt[#kt + 1] = cid(t, 1) end
+  UI.ns.Hand.sortHand(kt)
+  st.hands = { kt, {}, {}, {} }
+  st.melds = { {}, {}, {}, {} }
+  st.discards = { {}, {}, {}, {} }
+  st.drawnTile = cid(2, 1); st.lastDrawSource = "initial"
+  st.anyCall = false; st.hasDiscarded = { false, false, false, false }
+  st.riichi = { 0, 0, 0, 0 }; st.ippatsu = { false, false, false, false }
+  st.pending = nil; st.handResult = nil; st.totalKans = 0; st.kanSeats = { 0, 0, 0, 0 }; st.suukaikanPending = false
+  App.session.game = g; App.session.gameId = "LOCAL"; App.session.seq = 0; App.session.actionLog = ""
+  App.session.mySeat = 1
+  App.session.room = { roomId = "LOCAL", hostId = "测试者", epoch = 1, members = seats, settings = g.state.rules, status = "playing", joined = true, localPractice = true }
+  App.root:Show()
+  App:Refresh()
+  local kyushuBtn
+  for _, b in ipairs(App.table.actionButtons or {}) do
+    if b:IsShown() and b.label:GetText() == "九种九牌" then kyushuBtn = b; break end
+  end
+  check(kyushuBtn ~= nil, "table action dock shows 九种九牌 button for a qualifying first-turn hand")
+  if kyushuBtn then clickUI(kyushuBtn) end
+  local ok9 = g.state.handResult and g.state.handResult.type == "draw" and g.state.handResult.reason == "kyuushu"
+  check(ok9, "clicking 九种九牌 applies the abortive draw")
+  App:Refresh()
+  check(App.result.frame:IsShown() and App.result.title:GetText() == "流 局", "kyuushu shows draw result overlay")
+  check((App.result.subtitle:GetText() or ""):find("九种九牌", 1, true) ~= nil and (App.result.payment:GetText() or ""):find("途中流局", 1, true) ~= nil, "draw result overlay explains abortive kyuushu and no payments")
+end
+
 print(string.format("BOOT MOCK: %d passed, %d failed; sent=%d", passed, failed, #sent))
 if failed > 0 then os.exit(1) end

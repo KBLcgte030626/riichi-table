@@ -135,9 +135,9 @@ function Session:NewSeed()
     local v = tonumber(self.env.newSeed()) or 1
     return (math.floor(math.abs(v)) % 2147483646) + 1
   end
-  local now = self:Now()
-  local s = math.floor((now % 2000000) * 1000) + math.random(0, 999) + 1
-  return (s % 2147483646) + 1
+  -- Fresh per-hand seed from mixed client entropy + rolling state; never a
+  -- predictable clock-only formula. App injects env.newSeed = Util.newSeed.
+  return Util.newSeed()
 end
 
 function Session:NewRoomId()

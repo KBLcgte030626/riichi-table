@@ -20,7 +20,7 @@ do
   local actions = {
     { type = "discard", tile = 0 }, { type = "discard", tile = 135 }, { type = "riichi", tile = 52 },
     { type = "tsumo" }, { type = "ankan", tile = 34 }, { type = "kakan", tile = 88 }, { type = "ron" },
-    { type = "pon" }, { type = "kan" }, { type = "chi", seq = 7 }, { type = "pass" }, { type = "advance" },
+    { type = "pon" }, { type = "kan" }, { type = "chi", seq = 7 }, { type = "pass" }, { type = "advance" }, { type = "kyuushu" },
   }
   for _, a in ipairs(actions) do
     local code = Protocol.encodeAction(a)
@@ -37,7 +37,7 @@ do
     { 1, { type = "discard", tile = 120 } }, { 2, { type = "pass" } }, { 3, { type = "chi", seq = 3 } },
     { 4, { type = "discard", tile = 5 } }, { 1, { type = "riichi", tile = 125 } }, { 2, { type = "ron" } },
     { 3, { type = "advance" } }, { 4, { type = "ankan", tile = 31 } }, { 1, { type = "kakan", tile = 135 } },
-    { 2, { type = "kan" } }, { 3, { type = "pon" } }, { 4, { type = "tsumo" } },
+    { 2, { type = "kan" } }, { 3, { type = "pon" } }, { 4, { type = "tsumo" } }, { 1, { type = "kyuushu" } },
   }
   for _, e in ipairs(seqActions) do log = Protocol.appendLog(log, e[1], e[2]) end
   local decoded, err = Protocol.decodeLog(log)

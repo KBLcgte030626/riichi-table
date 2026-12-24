@@ -362,7 +362,8 @@ do
   ses.room.localPractice = true
   local g = ses.game
   -- 14 scattered terminals / honours: no tsumo, riichi, kan or kakan, so the dock stays hidden
-  local ownHand = { cid(1, 1), cid(1, 2), cid(9, 1), cid(9, 2), cid(10, 1), cid(10, 2), cid(18, 1), cid(18, 2), cid(19, 1), cid(19, 2), cid(27, 1), cid(28, 1), cid(29, 1), cid(30, 1) }
+  -- 8 distinct terminal/honour types (no kyuushu), plus a simple 5m; no tsumo/riichi/kan/kakan -> dock stays hidden.
+  local ownHand = { cid(1, 1), cid(1, 2), cid(9, 1), cid(9, 2), cid(10, 1), cid(10, 2), cid(18, 1), cid(18, 2), cid(19, 1), cid(19, 2), cid(27, 1), cid(28, 1), cid(29, 1), cid(5, 3) }
   local f = fillerHand()
   setupState(g, {
     phase = "discard", turnSeat = 1, drawnTile = cid(22, 1), hands = { ownHand, Util.arrayCopy(f), Util.arrayCopy(f), Util.arrayCopy(f) },

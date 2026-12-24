@@ -73,6 +73,8 @@ local function setup(g, t)
   st.deadWall = t.deadWall or makeDead(t.rinshan)
   st.doraIndicators = t.doraIndicators or { st.deadWall[5] }
   st.totalKans = t.totalKans or 0
+  st.kanSeats = Util.copy(t.kanSeats or { 0, 0, 0, 0 })
+  st.suukaikanPending = t.suukaikanPending or false
   st.rinshanUsed = t.rinshanUsed or 0
   st.ippatsu = t.ippatsu or { false, false, false, false }
   st.riichi = t.riichi or { 0, 0, 0, 0 }
@@ -608,6 +610,170 @@ do
   local canPon = false
   for i = 1, #acts do if acts[i].type == "pon" then canPon = true end end
   check(canPon, "seat2 can pon after reveal")
+end
+
+
+print("== abortive draws: kyuushu kyuuhai / suufon renda / suucha riichi / suukaikan ==")
+do
+  -- 九种九牌 (nine terminals/honors): first uninterrupted 14-tile hand with 9+ distinct types.
+  local KT14 = hand({{1},{9},{10},{18},{19},{27},{28},{29},{30},{31},{32},{33},{34},{2}})
+  local K8 = hand({{1},{9},{10},{18},{19},{27},{28},{29},{2},{3},{4},{5},{6},{7}})
+  local g = newG(RULES)
+  setup(g, { hands = { KT14, JUNK13, JUNK13, JUNK13 }, drawnTile = cid(2, 1), scores = { 24000, 26000, 26000, 24000 }, riichiSticks = 2, liveWall = dummyWall(8) })
+  check(hasAction(g:getActions(1), "kyuushu"), "dealer with 9+ terminal/honor types can declare kyuushu kyuuhai")
+  local beforeScores = Util.arrayCopy(g.state.scores)
+  local ok, err = g:apply(1, { type = "kyuushu" })
+  check(ok, "kyuushu action applies", err)
+  local res = g.state.handResult
+  eq(res.type, "draw", "kyuushu is a draw"); eq(res.reason, "kyuushu", "kyuushu reason"); eq(res.abortive, true, "kyuushu abortive flag")
+  eq(#res.tenpaiList, 0, "abortive draw reveals no tenpai list"); eq(res.deltas[1], 0, "kyuushu no noten payment seat1"); eq(res.deltas[2], 0, "kyuushu no noten payment seat2")
+  check(table.concat(res.scoresAfter, ",") == table.concat(beforeScores, ","), "kyuushu leaves scores unchanged")
+  eq(res.riichiSticks, 2, "kyuushu keeps riichi sticks on table"); eq(res.next.honba, 1, "kyuushu honba +1"); eq(res.next.dealerSeat, 1, "kyuushu dealer stays"); eq(res.next.handNumber, 1, "kyuushu repeats hand number")
+  check(g:apply(1, { type = "advance" }), "advance after kyuushu works"); eq(g.state.handSerial, 2, "kyuushu advance starts next hand"); eq(g.state.honba, 1, "honba carries to next hand after abortive draw")
+  -- Non-dealer first draw can also declare; riichi sticks persist on table.
+  local g2 = newG(RULES); setup(g2, { turnSeat = 2, dealerSeat = 1, hands = { JUNK13, KT14, JUNK13, JUNK13 }, drawnTile = cid(2, 1), hasDiscarded = { true, false, false, false }, riichiSticks = 1, liveWall = dummyWall(8) })
+  check(hasAction(g2:getActions(2), "kyuushu") and g2:apply(2, { type = "kyuushu" }), "non-dealer first draw can declare kyuushu")
+  eq(g2.state.handResult.next.dealerSeat, 1, "non-dealer abortive draw does not rotate dealer"); eq(g2.state.handResult.next.gameOver, false, "kyuushu not game over"); eq(g2.state.riichiSticks, 1, "riichi stick kept after non-dealer abortive draw")
+  -- Negative conditions: fewer than 9 types, after own discard, or after any call.
+  local g3 = newG(RULES); setup(g3, { hands = { K8, JUNK13, JUNK13, JUNK13 }, drawnTile = cid(2, 1) })
+  check(not hasAction(g3:getActions(1), "kyuushu") and not g3:apply(1, { type = "kyuushu" }), "8 terminal/honor types is not kyuushu")
+  setup(g3, { hands = { KT14, JUNK13, JUNK13, JUNK13 }, drawnTile = cid(2, 1), hasDiscarded = { true, false, false, false } })
+  check(not hasAction(g3:getActions(1), "kyuushu"), "kyuushu unavailable after own first discard")
+  setup(g3, { hands = { KT14, JUNK13, JUNK13, JUNK13 }, drawnTile = cid(2, 1), anyCall = true })
+  check(not hasAction(g3:getActions(1), "kyuushu"), "kyuushu unavailable after any call")
+  setup(g3, { turnSeat = 2, hands = { KT14, JUNK13, JUNK13, JUNK13 }, drawnTile = cid(2, 1) })
+  check(not hasAction(g3:getActions(1), "kyuushu"), "kyuushu unavailable when it is not your turn")
+
+  -- 四风连打: all four first discards are the same wind with no call.
+  local WBASE = hand({{2},{4},{7},{10},{13},{16},{19},{22},{25},{30},{32},{33},{28}})
+  local W14 = hand({{2},{4},{7},{10},{13},{16},{19},{22},{25},{30},{32},{33},{3},{28}})
+  local function eastCopy(base, copy)
+    local out = Util.arrayCopy(base)
+    for i = 1, #out do if Hand.typeOf(out[i]) == 28 then out[i] = cid(28, copy) end end
+    return out
+  end
+  local function playFourWinds(lastType)
+    local wg = newG(RULES)
+    setup(wg, { turnSeat = 1, dealerSeat = 1, hands = { eastCopy(W14, 1), eastCopy(WBASE, 2), eastCopy(WBASE, 3), eastCopy(WBASE, 4) }, drawnTile = cid(28, 1), liveWall = dummyWall(8), scores = { 25000, 25000, 25000, 25000 } })
+    local okAll = true
+    for s = 1, 4 do
+      local tile = cid(28, s)
+      if s == 4 and lastType ~= 28 then
+        tile = cid(lastType, 1)
+        local h = wg.state.hands[4]
+        for i = 1, #h do if Hand.typeOf(h[i]) == 28 then h[i] = tile; break end end
+        Hand.sortHand(h)
+      end
+      local okd = wg:apply(s, { type = "discard", tile = tile })
+      if not okd then okAll = false; break end
+    end
+    return wg, okAll
+  end
+  local fw, fwok = playFourWinds(28)
+  check(fwok, "four first-wind discards play through")
+  check(fw.state.handResult and fw.state.handResult.type == "draw" and fw.state.handResult.reason == "suufon_renda" and fw.state.handResult.abortive == true, "four identical first wind discards abort as suufon renda")
+  eq(fw.state.handResult.next.honba, 1, "suufon renda honba +1"); eq(fw.state.handResult.next.dealerSeat, 1, "suufon renda dealer stays"); eq(fw.state.handResult.deltas[1], 0, "suufon renda no payment")
+  local fwdiff, fwdiffok = playFourWinds(29)
+  check(fwdiffok, "different fourth wind discard is legal")
+  check(fwdiff.state.handResult == nil and fwdiff.state.phase == "discard" and fwdiff.state.turnSeat == 1, "different fourth wind does not abort; play continues")
+  local fwcall = newG(RULES)
+  setup(fwcall, { hands = { JUNK13, JUNK13, JUNK13, JUNK13 }, anyCall = true, discards = { { { tile = cid(28, 1), tsumogiri = true, riichi = false, called = false } }, { { tile = cid(28, 2), tsumogiri = true, riichi = false, called = false } }, { { tile = cid(28, 3), tsumogiri = true, riichi = false, called = false } }, { { tile = cid(28, 4), tsumogiri = true, riichi = false, called = false } } } })
+  check(not fwcall:isSuufonRenda(), "suufon renda blocked after any call")
+  local fwokState = newG(RULES)
+  setup(fwokState, { hands = { JUNK13, JUNK13, JUNK13, JUNK13 }, anyCall = false, discards = { { { tile = cid(28, 1), tsumogiri = true, riichi = false, called = false } }, { { tile = cid(28, 2), tsumogiri = true, riichi = false, called = false } }, { { tile = cid(28, 3), tsumogiri = true, riichi = false, called = false } }, { { tile = cid(28, 4), tsumogiri = true, riichi = false, called = false } } } })
+  check(fwokState:isSuufonRenda(), "isSuufonRenda recognizes four matching wind first discards")
+
+  -- 四家立直: fourth accepted riichi with no claim aborts; riichi sticks remain.
+  local g4 = newG(RULES)
+  setup(g4, { phase = "claim", hands = { JUNK13, JUNK13, JUNK13, JUNK13 }, riichi = { 1, 2, 1, 1 }, riichiSticks = 4, scores = { 24000, 25000, 25000, 25000 }, honba = 1, hasDiscarded = { true, true, true, true } })
+  g4:afterNoClaim(4)
+  res = g4.state.handResult
+  check(res and res.type == "draw" and res.reason == "suucha_riichi" and res.abortive == true, "four accepted riichi abort as suucha riichi")
+  eq(res.riichiSticks, 4, "four riichi sticks remain on table after suucha riichi"); eq(res.deltas[1], 0, "suucha riichi no payments"); eq(res.next.honba, 2, "suucha riichi honba +1"); eq(res.next.dealerSeat, 1, "suucha riichi dealer stays")
+  local g4b = newG(RULES)
+  setup(g4b, { phase = "claim", hands = { JUNK13, JUNK13, JUNK13, JUNK13 }, riichi = { 1, 1, 1, 0 }, riichiSticks = 3, hasDiscarded = { true, true, true, false }, liveWall = dummyWall(8) })
+  g4b:afterNoClaim(4)
+  check(g4b.state.handResult == nil and g4b.state.phase == "discard" and g4b.state.turnSeat == 1, "only three riichi does not abort; play continues")
+
+  -- 四杠散了 helpers: four winds/white kans across separate players, or four by one player.
+  local function kanGameMulti()
+    local kg = newG(RULES)
+    setup(kg, { hands = { hand({{28,4},{2},{3},{5}}), hand({{29,4},{6},{7},{8}}), hand({{30,4},{11},{12},{14}}), hand({{32,4},{15},{17},{18}}) }, drawnTile = nil, liveWall = dummyWall(9) })
+    check(kg:doAnkan(1, 28), "kan 1 applies"); check(kg:doAnkan(2, 29), "kan 2 applies"); check(kg:doAnkan(3, 30), "kan 3 applies"); check(kg:doAnkan(4, 32), "kan 4 applies")
+    return kg
+  end
+  local kg = kanGameMulti()
+  eq(kg.state.totalKans, 4, "four kans recorded"); eq(kg.state.kanSeats[1], 1, "seat1 has one kan"); eq(kg.state.kanSeats[2], 1, "seat2 has one kan"); eq(kg.state.kanSeats[3], 1, "seat3 has one kan"); eq(kg.state.kanSeats[4], 1, "seat4 has one kan")
+  eq(kg.state.suukaikanPending, true, "fourth kan by multiple players sets four-kan abort pending"); eq(kg.state.turnSeat, 4, "fourth kan caller takes rinshan turn"); eq(kg.state.doraIndicators[#kg.state.doraIndicators], kg.state.deadWall[13], "fourth kan reveals its dora indicator")
+  -- On the fourth-kan rinshan discard only ron is allowed, never pon/chi/kan, even with a pair.
+  kg.state.hands[2] = hand({{15,2},{2},{3}})
+  local ca, cw = kg:buildDiscardClaims(4, cid(15, 1))
+  check(ca[2] == nil, "four-kan pending discard suppresses pon/chi/kan claims")
+  check(kg:apply(4, { type = "discard", tile = cid(15, 1) }), "fourth kan rinshan discard applies")
+  res = kg.state.handResult
+  check(res and res.type == "draw" and res.reason == "suukaikan" and res.abortive == true, "no ron on fourth-kan rinshan discard triggers suukaikan abort")
+  eq(res.deltas[1], 0, "suukaikan no payment seat1"); eq(res.next.honba, 1, "suukaikan honba +1"); eq(res.next.dealerSeat, 1, "suukaikan dealer stays"); eq(#res.tenpaiList, 0, "suukaikan no tenpai payments")
+  -- A ron on the fourth-kan rinshan discard takes precedence over the abort.
+  local kgRon = kanGameMulti()
+  kgRon.state.hands[1] = hand({{1},{2},{3},{4},{5},{6},{7},{8},{9},{23}}) -- 123m456m789m + 5s (ittsu wait; ankan East from earlier)
+  kgRon.state.hands[4] = hand({{23,2},{2},{4},{6}}) -- discard 5s to seat1
+  kgRon.state.tempFuriten = { false, false, false, false }; kgRon.state.permFuriten = { false, false, false, false }
+  check(kgRon:apply(4, { type = "discard", tile = cid(23, 2) }), "fourth-kan discard that can be ronned is accepted")
+  eq(kgRon.state.phase, "claim", "fourth-kan discard opens ron claim window"); check(kgRon.state.pending and kgRon.state.pending.actions[1] and kgRon.state.pending.actions[1][1].type == "ron", "seat1 has ron on fourth-kan discard")
+  check(kgRon:apply(1, { type = "ron" }), "ron on fourth-kan discard applies")
+  res = kgRon.state.handResult
+  check(res and res.type == "win" and res.winner == 1 and res.from == 4, "ron wins before suukaikan abort")
+  check(hasYaku(res.score, "一气通贯"), "fourth-kan ron win scores normally")
+  -- A rinshan tsumo on the fourth kan also wins before abort.
+  local kgTsumo = kanGameMulti()
+  kgTsumo.state.hands[4] = hand({{1},{2},{3},{4},{5},{6},{7},{8},{9},{23,2}})
+  kgTsumo.state.drawnTile = cid(23, 2)
+  check(hasAction(kgTsumo:getActions(4), "tsumo"), "fourth-kan rinshan tsumo is offered")
+  check(kgTsumo:apply(4, { type = "tsumo" }), "fourth-kan rinshan tsumo applies")
+  res = kgTsumo.state.handResult
+  check(res and res.type == "win" and res.winner == 4, "rinshan tsumo beats suukaikan abort")
+  -- All four kans by one player do not abort and no fifth kan is permitted.
+  local ksingle = newG(RULES)
+  setup(ksingle, { hands = { hand({{28,4},{29,4},{30,4},{31,4},{32,4},{2},{3}}), JUNK13, JUNK13, JUNK13 }, drawnTile = nil, liveWall = dummyWall(10) })
+  check(ksingle:doAnkan(1, 28) and ksingle:doAnkan(1, 29) and ksingle:doAnkan(1, 30) and ksingle:doAnkan(1, 31), "one player can make four kans")
+  eq(ksingle.state.totalKans, 4, "single player four kans recorded"); eq(ksingle.state.suukaikanPending, false, "one player four kans does not schedule abort")
+  local kacts = ksingle:getActions(1)
+  local hasAnkan, hasKakan = false, false
+  for i = 1, #kacts do if kacts[i].type == "ankan" then hasAnkan = true elseif kacts[i].type == "kakan" then hasKakan = true end end
+  check(not hasAnkan and not hasKakan and hasAction(kacts, "discard"), "fifth kan disabled; one-player four-kan hand continues")
+  local ktile = cid(2, 1)
+  check(ksingle:apply(1, { type = "discard", tile = ktile }), "one-player four-kan hand can discard")
+  check(ksingle.state.handResult == nil and ksingle.state.phase == "discard" and ksingle.state.turnSeat == 2, "one-player four-kan hand continues to next turn")
+end
+
+
+print("== RNG seeding: full range, unbiased dealer, fresh full-width seed ==")
+do
+  -- Full 31-bit seed values are accepted and deterministic from the broadcast seed.
+  for _, seed in ipairs({ 1, 2147483646, 2147483647, 0, -1, 4294967295 }) do
+    local a = Game.new(seed, { "A", "B", "C", "D" }, RULES)
+    local b = Game.new(seed, { "A", "B", "C", "D" }, RULES)
+    eq(a.state.seed, math.floor(seed), "Game.new preserves seed " .. tostring(seed))
+    eq(a.state.dealerSeat, b.state.dealerSeat, "same seed same dealer " .. tostring(seed))
+    eq(table.concat(a.state.hands[1], ","), table.concat(b.state.hands[1], ","), "same seed same hand " .. tostring(seed))
+  end
+  local seen, distinct = {}, 0
+  for seed = 1, 600 do
+    local g = Game.new(seed, { "A", "B", "C", "D" }, RULES)
+    local sig = tostring(g.state.dealerSeat) .. ":" .. table.concat(g.state.hands[1], ","):sub(1, 20) .. ":" .. table.concat(g.state.hands[2], ","):sub(1, 20)
+    if not seen[sig] then seen[sig] = true; distinct = distinct + 1 end
+  end
+  check(distinct > 590, "different seeds produce different deals/dealers", distinct)
+  -- Dealer should be ~uniform across seats (no modulo bias; reject tiny remainder).
+  local dc = { 0, 0, 0, 0 }
+  for seed = 1, 2000 do local g = Game.new(seed, { "A", "B", "C", "D" }, RULES); dc[g.state.dealerSeat] = dc[g.state.dealerSeat] + 1 end
+  local okDist = true
+  for s = 1, 4 do if dc[s] < 430 or dc[s] > 570 then okDist = false end end
+  check(okDist, "dealer distribution over 2000 fixed seeds is balanced", table.concat(dc, ","))
+  -- Full-width fresh seeds from Util.newSeed are valid and vary.
+  local sset, n = {}, 0
+  for i = 1, 300 do local s = ns.Util.newSeed("game-" .. i); if s >= 1 and s <= 2147483646 and not sset[s] then sset[s] = true; n = n + 1 end end
+  eq(n, 300, "300 fresh 31-bit game seeds are valid and distinct")
 end
 
 print(string.format("\ngame tests: %d passed, %d failed", passed, failed))

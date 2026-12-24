@@ -8,6 +8,15 @@ local Game = {}
 Game.__index = Game
 NS.Game = Game
 
+-- 途中流局 (abortive draws): no tenpai payments, dealer stays and honba +1.
+-- The riichi sticks stay on the table for the next hand.
+local ABORTIVE_DRAW = {
+  kyuushu = true,       -- 九种九牌
+  suufon_renda = true,  -- 四风连打
+  suucha_riichi = true, -- 四家立直
+  suukaikan = true,     -- 四杠散了
+}
+
 local function nextSeatOf(seat) return seat % 4 + 1 end
 local function actionMatches(a, b)
   if not a or not b or a.type ~= b.type then return false end
@@ -17,8 +26,26 @@ local function actionMatches(a, b)
   return true
 end
 
+local RNG_MOD = 2147483647
+local SEED_MOD = 2147483646
+
+local function normalizeSeed(seed)
+  return (math.floor(math.abs(tonumber(seed) or 1)) % SEED_MOD) + 1
+end
+
+-- Unbiased integer in 0..n-1 from the Park-Miller stream: reject the tiny
+-- remainder so every outcome has exactly equal probability (no modulo bias).
+local function uniformInt(rand, n)
+  if n <= 1 then return 0 end
+  local accept = math.floor((RNG_MOD - 1) / n) * n
+  while true do
+    local x = rand() - 1 -- 0 .. RNG_MOD-2
+    if x < accept then return x % n end
+  end
+end
+
 local function makeRng(seed, salt)
-  local s = (math.floor(math.abs(tonumber(seed) or 1)) % 2147483646) + 1
+  local s = normalizeSeed(seed)
   s = (s + (salt or 0) * 48271) % 2147483646 + 1
   return function()
     s = (s * 16807) % 2147483647
@@ -27,13 +54,15 @@ local function makeRng(seed, salt)
 end
 
 local function dealHash(seed, serial)
-  local s = (math.floor(math.abs(tonumber(seed) or 1)) % 2147483646) + 1
+  local s = normalizeSeed(seed)
   local x = (serial or 0) * 2654435761 % 2147483647
   s = (s + x) % 2147483646 + 1
   return s
 end
 
 function Game.new(seed, seats, rules)
+  -- Keep the broadcast seed verbatim (sync rebuild must reproduce the same
+  -- hand); internal RNG streams normalize/hash it only when seeding.
   seed = math.floor(tonumber(seed) or 1)
   rules = rules or {}
   local st = {
@@ -60,7 +89,7 @@ function Game.new(seed, seats, rules)
   -- First-hand dealer is random among the four seats (reproducible from the seed),
   -- not always the host / seat 1. Later hands still follow renchan / rotation rules.
   local seatRand = makeRng(st.seed, dealHash(st.seed, 0))
-  st.dealerSeat = ((seatRand() - 1) % 4) + 1
+  st.dealerSeat = uniformInt(seatRand, 4) + 1
   local self = setmetatable({ state = st }, Game)
   self:prepareHand()
   return self
@@ -73,7 +102,7 @@ function Game:prepareHand()
   local deck = {}
   for i = 1, 136 do deck[i] = i - 1 end
   for i = 136, 2, -1 do
-    local j = ((rand() - 1) % i) + 1
+    local j = uniformInt(rand, i) + 1
     deck[i], deck[j] = deck[j], deck[i]
   end
   local dead = {}
@@ -91,6 +120,8 @@ function Game:prepareHand()
   st.lastDrawSource = "initial"
   st.isHaitei = false
   st.totalKans = 0
+  st.kanSeats = { 0, 0, 0, 0 }
+  st.suukaikanPending = false
   st.rinshanUsed = 0
   st.doraIndicators = { dead[5] }
   st.ippatsu = { false, false, false, false }
@@ -238,6 +269,8 @@ function Game:getActions(seat)
     local counts = Hand.idsToCounts(hand)
     -- Tsumo
     if st.drawnTile and self:getTsumoScore(seat) then acts[#acts + 1] = { type = "tsumo" } end
+    -- 九种九牌: own first turn, no calls yet, at least 9 distinct terminal/honor types.
+    if self:canKyuushu(seat) then acts[#acts + 1] = { type = "kyuushu" } end
     -- Closed kan
     if st.totalKans < 4 and #st.liveWall > 0 then
       for t = 1, 34 do
@@ -307,10 +340,59 @@ function Game:getActions(seat)
   return acts
 end
 
+-- 九种九牌 (nine terminals/honors): may declare an abortive draw on the first
+-- uninterrupted turn before discarding, when 14 tiles contain 9+ distinct
+-- terminal/honor types. Bots ignore it; human players get the action button.
+function Game:canKyuushu(seat)
+  local st = self.state
+  if st.phase ~= "discard" or st.turnSeat ~= seat then return false end
+  if st.anyCall or st.hasDiscarded[seat] then return false end
+  if (st.riichi[seat] or 0) > 0 or #(st.melds[seat] or {}) > 0 then return false end
+  local seen, distinct = {}, 0
+  for _, id in ipairs(st.hands[seat] or {}) do
+    local t = Hand.typeOf(id)
+    if Hand.isTerminalOrHonor(t) and not seen[t] then seen[t] = true; distinct = distinct + 1 end
+  end
+  return distinct >= 9
+end
+
+-- 四风连打: all four first discards are the same wind, with no call having
+-- happened. Checked only after nobody claims the fourth discard.
+function Game:isSuufonRenda()
+  local st = self.state
+  if st.anyCall then return false end
+  local first
+  for s = 1, 4 do
+    local ds = st.discards[s] or {}
+    if #ds ~= 1 then return false end
+    local t = Hand.typeOf(ds[1].tile)
+    if t < 28 or t > 31 then return false end
+    if first == nil then first = t elseif t ~= first then return false end
+  end
+  return first ~= nil
+end
+
+-- 四家立直: all four players have an accepted riichi declaration, and nobody
+-- has won/called; checked when the fourth riichi discard passes with no claim.
+function Game:isSuuchaRiichi()
+  local st = self.state
+  for s = 1, 4 do if (st.riichi[s] or 0) <= 0 then return false end end
+  return true
+end
+
 function Game:buildDiscardClaims(from, tileId)
   local st = self.state
   local t = Hand.typeOf(tileId)
   local actions, waiting = {}, {}
+  -- After a fourth kan spread across multiple players, the rinshan discard may
+  -- only be won by ron or declared a draw; it cannot be called for pon/chi/kan.
+  if st.suukaikanPending then
+    for offset = 1, 3 do
+      local s = (from - 1 + offset) % 4 + 1
+      if self:canRon(s, tileId, false) then actions[s] = { { type = "ron" } }; waiting[#waiting + 1] = s end
+    end
+    return actions, waiting
+  end
   local suit, num = Hand.suitOf(t), Hand.numOf(t)
   for offset = 1, 3 do
     local s = (from - 1 + offset) % 4 + 1
@@ -361,6 +443,19 @@ function Game:afterNoClaim(from)
   local st = self.state
   st.pending = nil
   st.turnSeat = from
+  if st.suukaikanPending then
+    st.suukaikanPending = false
+    self:finishDraw("suukaikan")
+    return
+  end
+  if self:isSuuchaRiichi() then
+    self:finishDraw("suucha_riichi")
+    return
+  end
+  if self:isSuufonRenda() then
+    self:finishDraw("suufon_renda")
+    return
+  end
   if #st.liveWall == 0 then
     self:finishDraw("exhaustive")
   else
@@ -588,6 +683,14 @@ end
 function Game:kanTransition(seat)
   local st = self.state
   st.totalKans = st.totalKans + 1
+  st.kanSeats[seat] = (st.kanSeats[seat] or 0) + 1
+  local kanPlayers = 0
+  for s = 1, 4 do if (st.kanSeats[s] or 0) > 0 then kanPlayers = kanPlayers + 1 end end
+  -- 四杠散了: four kans total but not all by the same player. The hand does not
+  -- abort immediately: the fourth kan's rinshan win/ron still takes precedence;
+  -- it aborts after its discard passes without ron. One player's four kans
+  -- continue the hand (aiming for 四杠子) and no fifth kan is allowed.
+  st.suukaikanPending = (st.totalKans >= 4 and kanPlayers >= 2)
   local idx = 5 + 2 * st.totalKans
   st.doraIndicators[#st.doraIndicators + 1] = st.deadWall[idx]
   table.remove(st.liveWall) -- tile transferred to the dead wall
@@ -739,6 +842,7 @@ function Game:finishWin(info)
   }
   st.handResult = res
   st.pending = nil
+  st.suukaikanPending = false
   st.phase = "handEnd"
   st.turnSeat = nil
   st.drawnTile = nil
@@ -748,15 +852,19 @@ end
 
 function Game:finishDraw(reason)
   local st = self.state
+  reason = reason or "exhaustive"
+  local abortive = ABORTIVE_DRAW[reason] == true
   local tenpai, tenpaiList = {}, {}
-  for s = 1, 4 do
-    local w = Hand.getWaits(Hand.idsToCounts(st.hands[s]), #st.melds[s])
-    tenpai[s] = #w > 0
-    if tenpai[s] then tenpaiList[#tenpaiList + 1] = s end
+  if not abortive then
+    for s = 1, 4 do
+      local w = Hand.getWaits(Hand.idsToCounts(st.hands[s]), #st.melds[s])
+      tenpai[s] = #w > 0
+      if tenpai[s] then tenpaiList[#tenpaiList + 1] = s end
+    end
   end
   local T = #tenpaiList
   local deltas = { 0, 0, 0, 0 }
-  if T == 1 or T == 2 or T == 3 then
+  if not abortive and (T == 1 or T == 2 or T == 3) then
     local gain = math.floor(3000 / T + 0.5)
     local loss = math.floor(3000 / (4 - T) + 0.5)
     for s = 1, 4 do
@@ -765,16 +873,17 @@ function Game:finishDraw(reason)
   end
   for s = 1, 4 do st.scores[s] = st.scores[s] + deltas[s] end
   local res = {
-    type = "draw", reason = reason or "exhaustive", tenpai = tenpai, tenpaiList = tenpaiList,
+    type = "draw", reason = reason, abortive = abortive, tenpai = tenpai, tenpaiList = tenpaiList,
     deltas = deltas, scoresAfter = Util.copy(st.scores), honba = st.honba, riichiSticks = st.riichiSticks,
     doraIndicators = Util.copy(st.doraIndicators),
   }
   st.handResult = res
   st.pending = nil
+  st.suukaikanPending = false
   st.phase = "handEnd"
   st.turnSeat = nil
   st.drawnTile = nil
-  res.next = self:planNext(tenpai[st.dealerSeat] and true or false)
+  res.next = self:planNext(abortive or (tenpai[st.dealerSeat] and true or false))
   return true
 end
 
@@ -832,6 +941,10 @@ function Game:apply(seat, action)
   elseif t == "tsumo" then return self:finishWin({ winner = seat, from = nil, tile = self.state.drawnTile, method = "tsumo", chankan = false })
   elseif t == "ankan" then return self:doAnkan(seat, action.tile)
   elseif t == "kakan" then return self:doKakan(seat, action.tile)
+  elseif t == "kyuushu" then
+    if not self:canKyuushu(seat) then return false, "cannot declare nine terminals" end
+    self:finishDraw("kyuushu")
+    return true
   elseif t == "pass" then return self:doClaim(seat, { type = "pass" })
   elseif t == "ron" or t == "pon" or t == "kan" or t == "chi" then return self:doClaim(seat, action)
   elseif t == "advance" then return self:doAdvance()

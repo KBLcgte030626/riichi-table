@@ -283,7 +283,8 @@ function Result:RefreshHandEnd(res)
       local fs = self.yakuLabels[i]
       fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 48 + col * 342, -(226 + row * 17))
       fs:SetSize(328, 16)
-      fs:SetText(y.name .. "  " .. (y.yakuman and "役满" or (tostring(y.han) .. "番")))
+      local ymult = y.mult or 1
+      fs:SetText(y.name .. "  " .. (y.yakuman and (ymult > 1 and (tostring(ymult) .. "倍役满") or "役满") or (tostring(y.han) .. "番")))
       if y.yakuman then fs:SetTextColor(1.0, 0.78, 0.42, 1) else fs:SetTextColor(0.94, 0.90, 0.80, 1) end
       fs:Show()
     end
@@ -335,15 +336,35 @@ function Result:RefreshHandEnd(res)
     -- Exhaustive draw
     self.yakuHeader:Hide()
     self.title:SetText("流 局")
+    local reasonText = {
+      kyuushu = "途中流局 · 九种九牌",
+      suufon_renda = "途中流局 · 四风连打",
+      suucha_riichi = "途中流局 · 四家立直",
+      suukaikan = "途中流局 · 四杠散了",
+    }
+    local abortive = res.abortive == true or reasonText[res.reason] ~= nil
     local T = #(res.tenpaiList or {})
-    self.subtitle:SetText("荒牌流局 · 听牌 " .. T .. " 人 · 不听 " .. (4 - T) .. " 人" .. (res.honba > 0 and (" · " .. res.honba .. "本场") or ""))
+    if abortive then
+      self.subtitle:SetText((reasonText[res.reason] or "途中流局") .. (res.honba > 0 and (" · " .. res.honba .. "本场") or ""))
+    else
+      self.subtitle:SetText("荒牌流局 · 听牌 " .. T .. " 人 · 不听 " .. (4 - T) .. " 人" .. (res.honba > 0 and (" · " .. res.honba .. "本场") or ""))
+    end
     local names = {}
     for i = 1, #(res.tenpaiList or {}) do names[#names + 1] = ses:GetSeatDisplayName(res.tenpaiList[i]) end
-    self.drawCenter:SetText(#names > 0 and ("听牌：" .. table.concat(names, "、")) or "无人听牌")
+    if abortive then
+      self.drawCenter:SetText("途中流局 · 不支付听牌料")
+    else
+      self.drawCenter:SetText(#names > 0 and ("听牌：" .. table.concat(names, "、")) or "无人听牌")
+    end
     self.drawCenter:Show()
-    self.summary:SetText(T == 0 and "无人听牌 · 不支付听牌料" or (T == 4 and "全员听牌 · 不支付听牌料" or ("听牌 " .. T .. " 人 · 不听 " .. (4 - T) .. " 人")))
+    if abortive then
+      self.summary:SetText("途中流局 · 庄家连庄，本场 +1")
+    else
+      self.summary:SetText(T == 0 and "无人听牌 · 不支付听牌料" or (T == 4 and "全员听牌 · 不支付听牌料" or ("听牌 " .. T .. " 人 · 不听 " .. (4 - T) .. " 人")))
+    end
     local payment
-    if T == 0 or T == 4 then payment = "本局不进行点数移动；立直供托保留至下一局"
+    if abortive then payment = "途中流局不支付听牌料、点数不变；立直供托保留至下一局"
+    elseif T == 0 or T == 4 then payment = "本局不进行点数移动；立直供托保留至下一局"
     else
       local gain = math.floor(3000 / T + 0.5); local loss = math.floor(3000 / (4 - T) + 0.5)
       payment = "听牌者各 +" .. Util.comma(gain) .. " 点，不听者各 -" .. Util.comma(loss) .. " 点；立直供托保留"
@@ -354,7 +375,7 @@ function Result:RefreshHandEnd(res)
       local w = WINDS[(s - st.dealerSeat) % 4 + 1]
       b.name:SetText(w .. " " .. ses:GetSeatDisplayName(s))
       local d = res.deltas[s] or 0
-      local tag = res.tenpai[s] and "听牌 " or "不听 "
+      local tag = abortive and "途中 " or (res.tenpai[s] and "听牌 " or "不听 ")
       b.delta:SetText(tag .. signed(d))
       b.delta:SetTextColor(d > 0 and Theme.C.green[1] or (d < 0 and Theme.C.red[1] or Theme.C.muted[1]), d > 0 and Theme.C.green[2] or (d < 0 and Theme.C.red[2] or Theme.C.muted[2]), d > 0 and Theme.C.green[3] or (d < 0 and Theme.C.red[3] or Theme.C.muted[3]), 1)
       local newScore = (res.scoresAfter and res.scoresAfter[s]) or 0

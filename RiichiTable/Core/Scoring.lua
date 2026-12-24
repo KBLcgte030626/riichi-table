@@ -9,8 +9,11 @@ local function addHan(list, name, han)
   if han and han > 0 then list[#list + 1] = { name = name, han = han } end
 end
 
-local function addYakuman(list, name)
-  list[#list + 1] = { name = name, yakuman = true }
+local function addYakuman(list, name, mult)
+  -- mult is 2 for double-yakuman variants (大四喜 / 四暗刻单骑 / 纯正九莲宝灯 /
+  -- 国士无双十三面); ordinary yakuman count 1. Multiple yakuman stack by adding
+  -- their multipliers (e.g. 大四喜 + 字一色 = 3倍役满).
+  list[#list + 1] = { name = name, yakuman = true, mult = mult or 1 }
 end
 
 local function ceil100(x) return math.ceil(x / 100 - 1e-9) * 100 end
@@ -46,7 +49,8 @@ local function finish(score)
 end
 
 local function makeYakumanScore(yak, kazoeInfo)
-  local n = #yak
+  local n = 0
+  for i = 1, #yak do n = n + (yak[i].mult or 1) end
   local limit = "役满"
   if n >= 2 then limit = tostring(n) .. "倍役满" end
   local score = {
@@ -138,6 +142,26 @@ local function isChuuren(counts, meldCount)
     extra = extra + (c - baseReq[n])
   end
   return extra == 1
+end
+
+-- Pure nine-gates (纯正九莲宝灯 / 九面听): before winning, the concealed hand
+-- must be exactly 1112345678999 of one suit, so removing the winning tile from
+-- the final 14 tiles leaves that base shape. Any of the nine tiles can win.
+local function isPureChuuren(counts, winType, meldCount)
+  if meldCount ~= 0 or not winType or winType < 1 or winType > 27 then return false end
+  local suit = Hand.suitOf(winType)
+  local base = (suit - 1) * 9
+  for n = 1, 9 do
+    local t = base + n
+    local want = (n == 1 or n == 9) and 3 or 1
+    -- Final 14-tile count = base 1112345678999 plus the winning tile.
+    if t == winType then want = want + 1 end
+    if (counts[t] or 0) ~= want then return false end
+  end
+  for t = 1, 34 do
+    if Hand.suitOf(t) ~= suit and (counts[t] or 0) > 0 then return false end
+  end
+  return true
 end
 
 -- Standard hand scoring. Returns best score or nil if no yaku / not a win.
@@ -242,14 +266,19 @@ local function scoreNormal(opts, concealedCounts, fixedGroups, allIds, allCounts
       local yak = {}
       addTenhouChiihou(yak, opts)
       if dragonTriplets >= 3 then addYakuman(yak, "大三元") end
-      if windTriplets >= 4 then addYakuman(yak, "大四喜")
+      if windTriplets >= 4 then addYakuman(yak, "大四喜", 2)
       elseif windTriplets == 3 and pair >= 28 and pair <= 31 then addYakuman(yak, "小四喜") end
       if allHonors then addYakuman(yak, "字一色") end
       if allTerminals then addYakuman(yak, "清老头") end
       if allGreen then addYakuman(yak, "绿一色") end
-      if isChuuren(concealedCounts, meldCount) then addYakuman(yak, "九莲宝灯") end
+      if isChuuren(concealedCounts, meldCount) then
+        if isPureChuuren(concealedCounts, winType, meldCount) then addYakuman(yak, "纯正九莲宝灯", 2)
+        else addYakuman(yak, "九莲宝灯") end
+      end
       if kanCount >= 4 then addYakuman(yak, "四杠子") end
-      if closedTriplets >= 4 and (isTsumo or winIsPair) then addYakuman(yak, "四暗刻") end
+      if closedTriplets >= 4 and (isTsumo or winIsPair) then
+        if winIsPair then addYakuman(yak, "四暗刻单骑", 2) else addYakuman(yak, "四暗刻") end
+      end
       if #yak > 0 then
         consider(makeYakumanScore(yak))
         -- Yakuman hands do not score regular yaku or dora.
@@ -472,7 +501,14 @@ local function scoreKokushi(opts, concealedCounts)
   if not Hand.isKokushi(concealedCounts) then return nil end
   local yak = {}
   addTenhouChiihou(yak, opts)
-  addYakuman(yak, "国士无双")
+  local winType = opts.winTileType
+  -- Thirteen-sided wait: the winning tile is the pair tile, so before the win
+  -- the hand already held one of each of the 13 terminals/honors.
+  if winType and (concealedCounts[winType] or 0) >= 2 then
+    addYakuman(yak, "国士无双十三面", 2)
+  else
+    addYakuman(yak, "国士无双")
+  end
   local score = makeYakumanScore(yak)
   score.isKokushi = true
   return score
@@ -562,7 +598,7 @@ function Scoring.yakuSummary(score)
   local parts = {}
   for i = 1, #score.yaku do
     local y = score.yaku[i]
-    if y.yakuman then parts[#parts + 1] = y.name .. "(役满)"
+    if y.yakuman then parts[#parts + 1] = y.name .. ((y.mult or 1) > 1 and ("(" .. tostring(y.mult) .. "倍役满)") or "(役满)")
     else parts[#parts + 1] = y.name .. " " .. tostring(y.han) .. "番" end
   end
   return table.concat(parts, " / ")

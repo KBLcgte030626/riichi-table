@@ -6,7 +6,7 @@ local function load(f) assert(loadfile(root .. "/RiichiTable/" .. f))("RiichiTab
 for _, f in ipairs({
   "Core/Util.lua", "Core/Constants.lua", "Core/Sound.lua", "Core/Hand.lua", "Core/Scoring.lua", "Core/Game.lua", "Core/AI.lua",
   "Net/Protocol.lua", "Net/Comm.lua", "Net/Session.lua",
-  "UI/Theme.lua", "UI/Widgets.lua", "UI/Table.lua", "UI/Result.lua", "UI/Lobby.lua", "UI/App.lua",
+  "UI/Theme.lua", "UI/Widgets.lua", "UI/Table.lua", "UI/Result.lua", "UI/Lobby.lua", "UI/Yaku.lua", "UI/App.lua",
 }) do load(f) end
 local App, Theme, Session, Game, AI, Util, Hand = ns.App, ns.Theme, ns.Session, ns.Game, ns.AI, ns.Util, ns.Hand
 local UI = { seq = 0, objects = {}, time = 100.0, rootFrames = {} }
@@ -506,6 +506,13 @@ end
 do
   App:ToggleHelp(true)
   UI:Capture("help")
+  if App.yaku then
+    App.yaku:Open(1)
+    UI:Capture("yaku")
+    App.yaku:Open(9)
+    UI:Capture("yaku_fourkans")
+    App.yaku:Hide()
+  end
   App:ToggleHelp(false)
 end
 

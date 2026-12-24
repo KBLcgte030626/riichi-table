@@ -101,14 +101,19 @@ eq(sc.han, 7, "chiitoi honroutou honitsu han"); eq(sc.limit, "跳满", "haneman 
 check(hasYaku(sc, "混老头") and hasYaku(sc, "混一色") and hasYaku(sc, "七对子"), "chiitoi honroutou honitsu yaku")
 
 local kok = hand({{1},{9},{10},{18},{19},{27},{28,2},{29},{30},{31},{32},{33},{34}})
-sc = score(kok, 28)
-eq(sc.yakuman, 1, "kokushi yakuman"); eq(sc.base, 8000, "kokushi base"); eq(sc.points.ronNonDealer, 32000, "kokushi ron"); check(hasYaku(sc, "国士无双"), "kokushi yaku name")
-local scd = score(kok, 28, {isTsumo = true, riichi = 1, doraIndicators = {nid(1, 1)}})
+sc = score(kok, 1)
+eq(sc.yakuman, 1, "kokushi single wait yakuman"); eq(sc.base, 8000, "kokushi base"); eq(sc.points.ronNonDealer, 32000, "kokushi ron"); check(hasYaku(sc, "国士无双") and not hasYaku(sc, "国士无双十三面"), "kokushi single-wait yaku name")
+local scd = score(kok, 1, {isTsumo = true, riichi = 1, doraIndicators = {nid(1, 1)}})
 eq(scd.base, 8000, "kokushi ignores dora/riichi"); eq(scd.yakuman, 1, "kokushi tsumo with riichi+tenhou? single")
+sc = score(kok, 28)
+eq(sc.yakuman, 2, "kokushi 13-sided double yakuman"); eq(sc.limit, "2倍役满", "kokushi 13-sided label"); eq(sc.base, 16000, "kokushi 13-sided base"); eq(sc.points.ronNonDealer, 64000, "kokushi 13-sided ron"); check(hasYaku(sc, "国士无双十三面") and not hasYaku(sc, "国士无双"), "kokushi 13-sided yaku name")
 
 local d3 = hand({{32,3},{33,3},{34,3},{28,3},{29,2}})
 sc = score(d3, 29)
-eq(sc.yakuman, 3, "triple yakuman count"); eq(sc.limit, "3倍役满", "triple yakuman label"); eq(sc.base, 24000, "triple yakuman base"); eq(sc.points.ronNonDealer, 96000, "triple yakuman ron")
+eq(sc.yakuman, 4, "double suuankou tanki + daisangen + tsuuiisou count"); eq(sc.limit, "4倍役满", "quadruple yakuman label"); eq(sc.base, 32000, "quadruple yakuman base"); eq(sc.points.ronNonDealer, 128000, "quadruple yakuman ron")
+check(hasYaku(sc, "大三元") and hasYaku(sc, "字一色") and hasYaku(sc, "四暗刻单骑"), "double suuankou tanki stacks with other yakuman")
+sc = score(d3, 28, {isTsumo = true})
+eq(sc.yakuman, 3, "triple yakuman count on tsumo shanpon"); eq(sc.limit, "3倍役满", "triple yakuman label"); eq(sc.base, 24000, "triple yakuman base"); eq(sc.points.ronNonDealer, 96000, "triple yakuman ron")
 check(hasYaku(sc, "大三元") and hasYaku(sc, "字一色") and hasYaku(sc, "四暗刻"), "triple yakuman names")
 
 local shan = hand({{2,3},{3,3},{12,3},{28,2},{29,3}})
@@ -118,11 +123,31 @@ check(hasYaku(sc, "对对和") and hasYaku(sc, "三暗刻"), "toitoi sanankou na
 
 local tanki = hand({{2,3},{3,3},{12,3},{32,3},{28,2}})
 sc = score(tanki, 28, {seatWindType = 30, roundWindType = 28})
-eq(sc.yakuman, 1, "suuankou tanki yakuman"); check(hasYaku(sc, "四暗刻"), "suuankou name")
+eq(sc.yakuman, 2, "suuankou tanki double yakuman"); eq(sc.limit, "2倍役满", "suuankou tanki label"); eq(sc.base, 16000, "suuankou tanki base"); check(hasYaku(sc, "四暗刻单骑") and not hasYaku(sc, "四暗刻"), "suuankou tanki name")
+sc = score(tanki, 2, {isTsumo = true, seatWindType = 30, roundWindType = 28})
+eq(sc.yakuman, 1, "suuankou tsumo shanpon single yakuman"); check(hasYaku(sc, "四暗刻") and not hasYaku(sc, "四暗刻单骑"), "suuankou tsumo shanpon name")
 
 local chn = hand({{1,3},{2},{3},{4},{5,2},{6},{7},{8},{9,3}})
 sc = score(chn, 5)
-eq(sc.yakuman, 1, "chuuren yakuman"); check(hasYaku(sc, "九莲宝灯"), "chuuren name"); eq(sc.base, 8000, "chuuren base")
+eq(sc.yakuman, 2, "pure chuuren double yakuman"); eq(sc.limit, "2倍役满", "pure chuuren label"); eq(sc.base, 16000, "pure chuuren base"); check(hasYaku(sc, "纯正九莲宝灯") and not hasYaku(sc, "九莲宝灯"), "pure chuuren name")
+sc = score(chn, 1)
+eq(sc.yakuman, 1, "ordinary chuuren single yakuman"); check(hasYaku(sc, "九莲宝灯") and not hasYaku(sc, "纯正九莲宝灯"), "ordinary chuuren name"); eq(sc.base, 8000, "chuuren base")
+local pure9 = hand({{1,3},{2},{3},{4},{5},{6},{7},{8},{9,3}})
+pure9[#pure9 + 1] = 0 -- fourth physical 1m (id 0; helper copy=4 would spill to the next type)
+sc = score(pure9, 1)
+eq(sc.yakuman, 2, "pure chuuren on nine-sided wait from 111...999"); check(hasYaku(sc, "纯正九莲宝灯"), "pure chuuren 1m winning tile")
+
+-- Daisuushii is a double yakuman and stacks with other yakuman (e.g. tsuuiisou).
+local dais = hand({{28,3},{29,3},{30,3},{31,3},{32,2}})
+sc = score(dais, 32, {seatWindType = 29, roundWindType = 28})
+eq(sc.yakuman, 5, "daisuushii double + tsuuiisou + suuankou tanki double"); eq(sc.limit, "5倍役满", "daisuushii stack label"); eq(sc.base, 40000, "daisuushii stack base"); eq(sc.points.ronNonDealer, 160000, "daisuushii stack ron")
+check(hasYaku(sc, "大四喜") and hasYaku(sc, "字一色") and hasYaku(sc, "四暗刻单骑"), "daisuushii and tsuuiisou names")
+-- With one open wind pon, daisuushii (2) + tsuuiisou (1) = 3倍役满 and no suuankou.
+local daisOpen = hand({{29,3},{30,3},{31,3},{32,2}})
+local daisPon = { kind = "pon", tiles = { nid(28,1), nid(28,2), nid(28,3) }, t = 28 }
+sc = score(daisOpen, 32, {seatWindType = 29, roundWindType = 28}, {daisPon})
+eq(sc.yakuman, 3, "open daisuushii double + tsuuiisou"); eq(sc.limit, "3倍役满", "open daisuushii stack label"); eq(sc.base, 24000, "open daisuushii stack base")
+check(hasYaku(sc, "大四喜") and hasYaku(sc, "字一色") and not hasYaku(sc, "四暗刻单骑") and not hasYaku(sc, "四暗刻"), "open daisuushii names")
 
 local doraHand = hand({{2},{3},{4},{3},{4},{5},{13},{14},{15},{24},{25},{26},{14,2}})
 sc = score(doraHand, 13, {riichi = 1, doraIndicators = {nid(3, 1)}, uraIndicators = {nid(13, 1)}})
@@ -212,7 +237,9 @@ eq(sc.kazoe, true, "kazoe flag"); eq(sc.limit, "累计役满", "kazoe label"); e
 check(hasYaku(sc, "二杯口") and hasYaku(sc, "清一色") and hasYaku(sc, "断幺九") and hasYaku(sc, "平和"), "kazoe yaku composition")
 
 local tenhouK = score(kok, 28, {tenhou = true, isTsumo = true})
-eq(tenhouK.yakuman, 2, "tenhou kokushi double yakuman"); check(hasYaku(tenhouK, "天和") and hasYaku(tenhouK, "国士无双"), "tenhou kokushi names")
+eq(tenhouK.yakuman, 3, "tenhou + kokushi 13-sided triple yakuman"); eq(tenhouK.limit, "3倍役满", "tenhou kokushi limit"); eq(tenhouK.base, 24000, "tenhou kokushi base"); check(hasYaku(tenhouK, "天和") and hasYaku(tenhouK, "国士无双十三面"), "tenhou kokushi 13-sided names")
+local tenhouK1 = score(kok, 1, {tenhou = true, isTsumo = true})
+eq(tenhouK1.yakuman, 2, "tenhou + kokushi single-wait double yakuman"); check(hasYaku(tenhouK1, "天和") and hasYaku(tenhouK1, "国士无双"), "tenhou kokushi single-wait names")
 
 sc = score(h14, 13, {isTsumo = true, chiihou = true})
 eq(sc.yakuman, 1, "chiihou yakuman"); check(hasYaku(sc, "地和"), "chiihou name")
@@ -227,6 +254,29 @@ b, l = Scoring.limitFor(8, 30); eq(b, 4000, "8 han baiman")
 b, l = Scoring.limitFor(11, 30); eq(b, 6000, "11 han sanbaiman")
 local pts = Scoring.pointsForBase(1920); eq(pts.ronNonDealer, 7700, "1920 base nondealer ron 7700"); eq(pts.ronDealer, 11600, "1920 base dealer ron 11600")
 pts = Scoring.pointsForBase(320); eq(pts.tsumoNonDealerDealerPay, 700, "320 base tsumo dealer pay 700"); eq(pts.tsumoNonDealerOtherPay, 400, "320 base tsumo other pay 400"); eq(pts.tsumoDealerEach, 700, "320 base dealer tsumo each 700")
+
+
+print("== random seeding / entropy helpers ==")
+do
+  local Util = ns.Util
+  eq(Util.hashText("riichi", 7), Util.hashText("riichi", 7), "hashText deterministic")
+  check(Util.hashText("riichi", 7) ~= Util.hashText("riichj", 7), "hashText sensitive to input")
+  local seenSeeds, distinct, inRange = {}, 0, true
+  for i = 1, 2000 do
+    local s = Util.newSeed("entropy-" .. tostring(i))
+    if type(s) ~= "number" or s < 1 or s > 2147483646 or s ~= math.floor(s) then inRange = false end
+    if not seenSeeds[s] then seenSeeds[s] = true; distinct = distinct + 1 end
+  end
+  check(inRange, "newSeed outputs integers in 1..2147483646")
+  eq(distinct, 2000, "newSeed returns distinct seeds for distinct entropy")
+  local a = Util.newSeed("same-entropy")
+  local b = Util.newSeed("same-entropy")
+  local c = Util.newSeed("same-entropy")
+  check(a ~= b and b ~= c and a ~= c and a >= 1 and b >= 1 and c >= 1 and a <= 2147483646 and b <= 2147483646 and c <= 2147483646, "newSeed chains rolling state so identical entropy still yields fresh seeds", tostring(a) .. "," .. tostring(b) .. "," .. tostring(c))
+  -- Entropy collector is optional-API safe in pure Lua and contains multiple fields when WoW globals exist.
+  local text = Util.entropyText()
+  check(type(text) == "string" and #text > 0, "entropyText builds a non-empty fingerprint without WoW globals")
+end
 
 print(string.format("\ncore tests: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

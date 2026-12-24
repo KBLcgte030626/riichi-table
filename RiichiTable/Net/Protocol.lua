@@ -10,7 +10,7 @@ Protocol.FRAG_TTL = 20
 
 local VALUE_ACTIONS = { d = { "discard", 0, 135 }, r = { "riichi", 0, 135 }, k = { "kakan", 0, 135 },
   a = { "ankan", 1, 34 }, c = { "chi", 1, 7 } }
-local SINGLE_ACTIONS = { t = "tsumo", n = "ron", p = "pon", m = "kan", x = "pass", v = "advance", u = "resolve" }
+local SINGLE_ACTIONS = { t = "tsumo", n = "ron", p = "pon", m = "kan", x = "pass", v = "advance", u = "resolve", q = "kyuushu" }
 
 function Protocol.encodeAction(action)
   if type(action) ~= "table" then return nil end
@@ -27,6 +27,7 @@ function Protocol.encodeAction(action)
   elseif t == "pass" then return "x"
   elseif t == "advance" then return "v"
   elseif t == "resolve" then return "u"
+  elseif t == "kyuushu" then return "q"
   end
   return nil
 end

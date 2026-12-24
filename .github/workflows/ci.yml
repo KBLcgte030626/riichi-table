@@ -33,6 +33,7 @@ jobs:
           lua5.4 tests/game_tests.lua
           lua5.4 tests/network_tests.lua
           lua5.4 tests/sound_tests.lua
+          lua5.4 tests/yaku_tests.lua
           lua5.4 tests/boot_mock.lua
           lua5.4 tests/botfill_tests.lua
           lua5.4 tests/ui_exit_test.lua

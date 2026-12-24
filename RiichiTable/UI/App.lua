@@ -228,6 +228,7 @@ function App:InitDB()
   if type(self.db.pos) ~= "table" then self.db.pos = nil end
   self.db.version = NS.VERSION
   if self.db.sound == nil then self.db.sound = true end
+  if type(self.db.uiScale) ~= "number" then self.db.uiScale = nil end
   if Sound then
     self.sound = Sound.new({
       enabled = self.db.sound ~= false, db = self.db,
@@ -245,9 +246,14 @@ end
 function App:ApplyPosition(center)
   local root = self.root
   local uiW, uiH = UIParent:GetWidth(), UIParent:GetHeight()
-  local scale = math.min(1.0, (uiW - 36) / Theme.WIDTH, (uiH - 36) / Theme.HEIGHT)
-  scale = Util.clamp(scale, 0.55, 1.0)
+  local fitW, fitH = (uiW - 36) / Theme.WIDTH, (uiH - 36) / Theme.HEIGHT
+  local baseFit = Util.clamp(math.min(1.0, fitW, fitH), 0.55, 1.0)
+  local maxFit = math.max(0.4, math.min(fitW, fitH))
+  self.uiMaxPercent = math.max(60, math.min(150, math.floor(maxFit / baseFit * 100 + 1e-6)))
+  local pct = Util.clamp(math.floor(tonumber(self.db and self.db.uiScale) or 100), 60, self.uiMaxPercent)
+  local scale = baseFit * pct / 100
   self.scale = scale
+  self.activeUIScale = pct
   root:SetScale(scale)
   local w, h = Theme.WIDTH * scale, Theme.HEIGHT * scale
   root:ClearAllPoints()
@@ -258,6 +264,50 @@ function App:ApplyPosition(center)
   else
     root:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   end
+  self:RefreshScaleButtons()
+end
+
+function App:GetUIScale()
+  return self.activeUIScale or Util.clamp(math.floor(tonumber(self.db and self.db.uiScale) or 100), 60, 150)
+end
+
+function App:RefreshScaleButtons()
+  if self.scaleLabel then
+    Widgets.SetButton(self.scaleLabel, "UI " .. tostring(self:GetUIScale()) .. "%", true, "dark")
+  end
+end
+
+function App:SetUIScale(value, silent)
+  local n = tonumber(value)
+  if not n or n ~= n then return nil end
+  n = math.floor(n + 0.5)
+  if self.root then self:ApplyPosition(false) end
+  local maxPct = self.uiMaxPercent or 150
+  n = Util.clamp(n, 60, maxPct)
+  if self.db then self.db.uiScale = n end
+  self.activeUIScale = n
+  if self.root then self:ApplyPosition(false) end
+  self:RefreshScaleButtons()
+  if not silent then
+    local note = (n == maxPct and maxPct < 150) and ("（当前分辨率最高 UI " .. tostring(maxPct) .. "%）") or ""
+    self:AddChat("界面缩放已设为 UI " .. tostring(n) .. "%" .. note .. "。可用右上角 − / UI% / + 调整。")
+  end
+  return n
+end
+
+function App:AdjustUIScale(delta, silent)
+  local cur = self:GetUIScale()
+  local maxPct = self.uiMaxPercent or 150
+  local target = Util.clamp(cur + (tonumber(delta) or 0), 60, maxPct)
+  if target == cur then
+    if not silent then
+      local msg = (cur == maxPct and maxPct < 150) and ("当前分辨率下界面最大为 UI " .. tostring(maxPct) .. "%。") or (cur == 60 and "界面已是最小 UI 60%。" or "界面缩放已是 UI 100%。")
+      self:AddChat(msg)
+    end
+    self:RefreshScaleButtons()
+    return cur
+  end
+  return self:SetUIScale(target, silent)
 end
 
 -- =====================================================================
@@ -273,10 +323,10 @@ function App:BuildHeader()
   header:EnableMouse(false)
   self.header = header
   Theme.Tex(header, "ARTWORK", "logo.tga", 18, 3, 240, 60)
-  self.headerTitle = Theme.Label(header, "好友日麻桌", "BOLD", 17, Theme.C.gold, 276, 12, 470, 36, "CENTER", "MIDDLE")
+  self.headerTitle = Theme.Label(header, "好友日麻桌", "BOLD", 17, Theme.C.gold, 272, 12, 398, 36, "CENTER", "MIDDLE")
   local drag = CreateFrame("Frame", nil, header)
   drag:SetPoint("TOPLEFT", header, "TOPLEFT", 270, -10)
-  drag:SetSize(590, 42)
+  drag:SetSize(392, 42)
   drag:SetFrameLevel(61)
   drag:EnableMouse(true)
   drag:RegisterForDrag("LeftButton")
@@ -287,12 +337,24 @@ function App:BuildHeader()
     if App.root then App.root:StopMovingOrSizing(); App:SavePosition() end
   end)
   self.drag = drag
-  self.helpBtn = Widgets.Button({ parent = header, x = 866, y = 17, w = 60, h = 28, text = "玩法", style = "dark", size = 12,
+  self.scaleDownBtn = Widgets.Button({ parent = header, x = 670, y = 17, w = 28, h = 28, text = "−", style = "dark", size = 15,
+    tip = "界面缩放", tipLines = { "点击缩小 10%（最低 60%）", "也可以拖动窗口或输入 /mj scale 80" },
+    onClick = function() App:AdjustUIScale(-10) end })
+  self.scaleLabel = Widgets.Button({ parent = header, x = 700, y = 17, w = 66, h = 28, text = "UI 100%", style = "dark", size = 12,
+    tip = "界面缩放比例", tipLines = { "点击恢复 UI 100%", "用两侧 − / + 每次调整 10%", "/mj scale 60～150 任意百分比" },
+    onClick = function() App:SetUIScale(100) end })
+  self.scaleUpBtn = Widgets.Button({ parent = header, x = 768, y = 17, w = 28, h = 28, text = "+", style = "dark", size = 15,
+    tip = "界面缩放", tipLines = { "点击放大 10%（受分辨率限制）", "也可以输入 /mj scale 120" },
+    onClick = function() App:AdjustUIScale(10) end })
+  self.helpBtn = Widgets.Button({ parent = header, x = 890, y = 17, w = 60, h = 28, text = "玩法", style = "dark", size = 12,
     onClick = function() App:ToggleHelp() end })
-  self.minBtn = Widgets.Button({ parent = header, x = 938, y = 17, w = 40, h = 28, text = "—", style = "dark", size = 15,
+  self.minBtn = Widgets.Button({ parent = header, x = 956, y = 17, w = 42, h = 28, text = "—", style = "dark", size = 15,
     onClick = function() App:HideWindow() end })
-  self.exitBtn = Widgets.Button({ parent = header, x = 774, y = 17, w = 84, h = 28, text = "离开牌桌", style = "red", size = 12,
+  self.exitBtn = Widgets.Button({ parent = header, x = 802, y = 17, w = 82, h = 28, text = "离开牌桌", style = "red", size = 12,
     onClick = function() App:ShowExitConfirm() end })
+  self.scaleDownBtn:SetFrameLevel(62)
+  self.scaleLabel:SetFrameLevel(62)
+  self.scaleUpBtn:SetFrameLevel(62)
   self.helpBtn:SetFrameLevel(62)
   self.minBtn:SetFrameLevel(62)
   self.exitBtn:SetFrameLevel(62)
@@ -301,32 +363,31 @@ end
 
 local HELP_LEFT = {
   { heading = "操作" },
-  { text = "• 轮到你时，点击手牌即可打出。" },
-  { text = "• 立直：先点「立直」，再点击发光的牌；右键手牌可取消。" },
-  { text = "• 思考钟：出牌与鸣牌每次 5 秒短考 + 20 秒长考；短考用完进入长考，超时自动摸切 / 跳过。" },
-  { text = "• 操作台：自摸 / 立直 / 杠 / 鸣牌 / 跳过都在上方空白大操作台，点整张组合卡；1～2 项停右下。" },
-  { text = "• 暗杠 / 加杠：出牌前点击对应按钮；加杠可被抢杠。" },
-  { text = "• 退出：右上红钮或结算「离开牌桌」，确认；房主离开解散。" },
-  { text = "• 人少联机：房主在大厅「机器人补位」点「补位」，空位由电脑牌友补齐即可开始（1～3 人也能测试）。" },
+  { text = "• 点击手牌打出；立直先点「立直」再点发光牌，右键取消。" },
+  { text = "• 思考钟：出牌 / 鸣牌每次 5 秒短考 + 20 秒长考；超时自动摸切 / 跳过。" },
+  { text = "• 自摸 / 立直 / 杠 / 鸣牌 / 跳过都在上方大操作台，点整张组合卡；1～2 项停右下。" },
+  { text = "• 暗杠 / 加杠在出牌前点击；加杠可被抢杠。首巡 9 种以上幺九时，操作台出现「九种九牌」按钮。" },
+  { text = "• 退出：右上红钮或结算「离开牌桌」；房主离开解散。人少可在房主大厅「机器人补位」。" },
   { heading = "流程与鸣牌" },
-  { text = "• 吃只能吃上家打出的牌；碰 / 明杠可鸣任何家；荣和优先于碰杠。" },
-  { text = "• 立直需门前清、至少 1000 点、牌山至少剩 4 张；立直后仅可摸切或自摸（暗杠仅在不改变听牌时允许）。" },
-  { text = "• 暗杠需手中四张同牌；加杠需已有碰；杠后翻新宝牌并摸岭上牌。" },
-  { text = "• 荒牌流局：听牌者共收 3000 点（按人数均分，由不听者均摊）；立直供托保留至下一局。" },
-  { text = "• 庄家和牌或听牌流局连庄，本场 +1；累计 13 番以上为累计役满（单倍）。" },
+  { text = "• 吃只能吃上家；碰 / 明杠任意家；荣和优先。立直需门清、≥1000 点、牌山至少 4 张。" },
+  { text = "• 杠后翻新宝牌并摸岭上牌；一人四杠可继续至四杠子，多人合计四杠即四杠散了。" },
+  { text = "• 途中流局：九种九牌 / 四风连打 / 四家立直 / 四杠散了。不付听牌料、点数不变；庄家连庄且本场 +1，供托保留。" },
+  { text = "• 荒牌：听牌者共收 3000 点（均分均摊）；庄家和牌或听牌连庄，本场 +1。" },
+  { text = "• 双倍役满：大四喜 / 四暗刻单骑 / 纯正九莲宝灯 / 国士十三面，可叠加；累计 13 番以上为单倍累计役满。" },
 }
 local HELP_RIGHT = {
   { heading = "计分与牌型" },
-  { text = "• 宝牌、赤宝牌、里宝牌（立直和牌时翻开）每张 +1 番；宝牌不能作为唯一役种。" },
-  { text = "• 角标：所有计入宝牌的牌（含红五、里宝牌）左上角显示金色「宝」角标；红五同时保留「赤」印。" },
-  { text = "• 闲家荣和：满贯8000/跳满12000/倍满16000/三倍满24000/役满32000；庄家1.5倍。" },
-  { text = "• 每本场加 300 点（自摸每家 +100）；立直供托 1000 点归和牌者，流局保留。" },
-  { text = "• 本插件规则：头跳（多家荣和时由离放铳者最近者和牌）；开放食断；赤宝牌 3 张；不设九种九牌、四风连打、四家立直、四杠散了等途中流局；四杠仍可继续至四杠子或荒牌；役满不设双倍。" },
+  { text = "• 宝牌 / 赤宝牌 / 里宝牌（立直和牌时翻开）每张 +1 番，不能作为唯一役；左上角金色「宝」角标提示。" },
+  { text = "• 闲家荣和：满贯 8000 / 跳满 12000 / 倍满 16000 / 三倍满 24000 / 役满 32000；庄家 1.5 倍；每本场 +300（自摸每家 +100）；立直供托归和牌者。" },
+  { text = "• 规则：头跳（多家荣和由离放铳者最近者和牌）；开放食断；赤宝牌 3 张；不设切上满贯与流局满贯。" },
+  { heading = "界面与帮助" },
+  { text = "• 界面缩放：右上 − / UI% / + 调 60～150%（受分辨率限制），点 UI% 恢复 100%；也可 /mj scale 80。" },
+  { text = "• 役种一览：点底部「役种一览」或 /mj yaku，分 11 页查看各役文字说明与完整牌型示例。" },
   { heading = "联机与房主" },
-  { text = "• 同一队伍 / 团队内通过插件消息自动发现房间；所有入座玩家需安装并启用本插件。" },
-  { text = "• 房主电脑主持牌局，每步同步；离线约 12 秒后由仍在队伍 / 团队中的首位入座者自动接管，掉线座位由电脑托管。" },
-  { text = "• 无限服 / 正式服 12.x 在副本、战斗、大秘境、PvP 等受限场景可能屏蔽插件消息；请回安全区域联机，单机练习不受影响。" },
-  { text = "• 房主与插件会保存完整牌局用于规则校验；请和信任的队友一起玩，不要修改插件作弊。" },
+  { text = "• 同队 / 团自动发现房间；入座者都需启用插件；房主主持，每步同步。" },
+  { text = "• 房主掉线约 12 秒后由首位仍在队 / 团的入座者接管；掉线座位由电脑托管。" },
+  { text = "• 12.x 在副本、战斗、大秘境、PvP 等受限场景可能屏蔽插件消息；请回安全区联机，单机练习不受影响。" },
+  { text = "• 请与信任的队友玩，不要修改插件作弊。" },
 }
 
 function App:BuildHelp()
@@ -344,13 +405,16 @@ function App:BuildHelp()
   Theme.Label(panel, "玩法与规则", "BOLD", 25, Theme.C.gold, 32, 20, 696, 38, "CENTER", "MIDDLE")
   Theme.Label(panel, "日麻（立直麻将）· 四人一桌 · 队伍 / 团队联机", "REGULAR", 12, Theme.C.muted, 32, 58, 696, 22, "CENTER", "MIDDLE")
   Theme.Divider(panel, 48, 86, 664, 0.28)
-  local close = Widgets.Button({ parent = panel, x = 298, y = 496, w = 164, h = 42, text = "知道了", style = "gold", size = 15,
-    onClick = function() self.helpShown = false; self.helpFrame:Hide() end })
+  local close = Widgets.Button({ parent = panel, x = 554, y = 496, w = 150, h = 42, text = "知道了", style = "gold", size = 15,
+    onClick = function() self.helpShown = false; self.helpFrame:Hide(); if self.yaku then self.yaku:Hide() end end })
   close:SetFrameLevel(84)
-  self.helpSoundBtn = Widgets.Button({ parent = panel, x = 104, y = 496, w = 170, h = 42, text = "音效：开", style = "dark", size = 14,
+  self.helpSoundBtn = Widgets.Button({ parent = panel, x = 56, y = 496, w = 150, h = 42, text = "音效：开", style = "dark", size = 14,
     onClick = function() self:SetSoundEnabled(not (self.sound and self.sound:IsEnabled())) end })
   self.helpSoundBtn:SetFrameLevel(84)
-  self.helpVoiceBtn = Widgets.Button({ parent = panel, x = 490, y = 496, w = 170, h = 42, text = "语音：轮换", style = "dark", size = 14,
+  self.helpYakuBtn = Widgets.Button({ parent = panel, x = 222, y = 496, w = 150, h = 42, text = "役种一览", style = "green", size = 14,
+    onClick = function() if self.yaku then self.yaku:Open(1) end end })
+  self.helpYakuBtn:SetFrameLevel(84)
+  self.helpVoiceBtn = Widgets.Button({ parent = panel, x = 388, y = 496, w = 150, h = 42, text = "语音：轮换", style = "dark", size = 14,
     onClick = function() self:CycleVoiceSetting() end })
   self.helpVoiceBtn:SetFrameLevel(84)
   self:RefreshSoundButton()
@@ -441,6 +505,7 @@ function App:ShowExitConfirm()
     self.helpShown = false
     if self.helpFrame then self.helpFrame:Hide() end
   end
+  if self.yaku then self.yaku:Hide() end
   self.exitTitle:SetText(title)
   self.exitDesc:SetText(desc)
   Widgets.SetButton(self.exitConfirm, label, true, "red")
@@ -478,6 +543,7 @@ function App:BuildUI()
   self.lobby = NS.UI.Lobby:Build(self)
   self.table = NS.UI.Table:Build(self)
   self.result = NS.UI.Result:Build(self)
+  if NS.UI.Yaku then self.yaku = NS.UI.Yaku.Build(self) end
   self:BuildHelp()
   self:BuildExitConfirm()
   self.lobby.session = self.session
@@ -517,9 +583,11 @@ function App:ToggleHelp(force)
   if show then
     if self.root and not self.root:IsShown() then self:ShowWindow() end
     if self.root then self.root:Show() end
+    if self.yaku then self.yaku:Hide() end
     self.helpFrame:Show()
   else
     self.helpFrame:Hide()
+    if self.yaku then self.yaku:Hide() end
     if self.root and self.root:IsShown() then self:Refresh() end
   end
 end
@@ -622,6 +690,7 @@ function App:HideWindow()
   self:SavePosition()
   self.helpShown = false
   if self.helpFrame then self.helpFrame:Hide() end
+  if self.yaku then self.yaku:Hide() end
   self.exitShown = false
   if self.exitFrame then self.exitFrame:Hide() end
   self.root:StopMovingOrSizing()
@@ -735,6 +804,37 @@ function App:OnSlash(msg)
         self:AddChat("语音试听播放失败：请确认客户端已开启音效，或在游戏内重试。")
       end
     end
+  elseif m == "seed" or m == "rng" then
+    local g = self.session and self.session.game
+    if g and g.state then
+      self:AddChat("当前牌谱种子：" .. tostring(g.state.seed) .. "（第 " .. tostring(g.state.handSerial or 1) .. " 手；同局客户端用同一种子复现，新开一局自动重新随机）。")
+    else
+      self:AddChat("当前没有进行中的牌局。")
+    end
+  elseif m == "yaku" or m == "yakus" or m == "役种" then
+    if self.yaku then
+      if self.root and not self.root:IsShown() then self:ShowWindow() end
+      self.yaku:Open(1)
+    else
+      self:AddChat("役种一览尚未初始化。")
+    end
+  elseif m == "scale" or m == "ui" or m == "uiscale" then
+    self:ApplyPosition(false)
+    self:AddChat("当前界面缩放：UI " .. tostring(self:GetUIScale()) .. "%（本分辨率可用 60%～" .. tostring(self.uiMaxPercent or 150) .. "%）。用右上角 − / UI% / + 调整，或输入 |cffffffcc/mj scale 80|r ～ |cffffffcc/mj scale 150|r；|cffffffcc/mj scale 100|r 复位。")
+  elseif m == "scale up" or m == "scale +" or m == "ui up" then
+    self:AdjustUIScale(10)
+  elseif m == "scale down" or m == "scale -" or m == "ui down" then
+    self:AdjustUIScale(-10)
+  elseif m == "scale reset" or m == "scale 100" or m == "ui reset" then
+    self:SetUIScale(100)
+  elseif m:match("^scale%s+") or m:match("^ui%s+") then
+    local arg = m:match("^scale%s+(.+)$") or m:match("^ui%s+(.+)$")
+    local n = tonumber(arg)
+    if not n then
+      self:AddChat("无效的界面缩放：「" .. tostring(arg) .. "」。输入 |cffffffcc/mj scale 80|r～|cffffffcc/mj scale 150|r 的整数百分比。")
+    else
+      self:SetUIScale(n)
+    end
   elseif m:match("^voice%s+") then
     local arg = m:match("^voice%s+(.+)$")
     if not self:SetVoiceSetting(arg) then
@@ -770,7 +870,7 @@ function App:SetupRuntime()
     clock = function() return self:Now() end,
     getGroupIds = function() return self:GetGroupIds() end,
     inGroup = function() return self:IsInGroup() end,
-    newSeed = function() return math.random(1, 2147483000) end,
+    newSeed = function() return Util.newSeed() end,
     newRoomId = function() return "R" .. string.upper(Util.base36(math.random(0, 1679615))) end,
     notify = function(kind, text) self:OnNotify(kind, text) end,
     onChange = function(ses) self:OnSessionChanged(ses) end,
@@ -828,6 +928,11 @@ function App:OnEvent(event, ...)
     end
   elseif event == "PLAYER_LOGOUT" then
     self:SavePosition()
+  elseif event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
+    if self.root then
+      self:ApplyPosition(false)
+      if self.root:IsShown() and self.Refresh then self:Refresh() end
+    end
   end
 end
 

@@ -121,4 +121,81 @@ function Util.shallowEqual(a, b)
   return true
 end
 
+-- ---------------------------------------------------------------------------
+-- Seeding helpers (pure Lua, no OS CSPRNG dependency). Used by App / Session
+-- for each fresh hand and by tests. The goal is a fresh, well-mixed 31-bit
+-- game seed from many independent client-side entropy sources, never a
+-- predictable clock-only value. Game fairness still relies on trusting the
+-- host's seed, exactly as any server-dealt online mahjong room does; all
+-- clients can verify the resulting deal from the broadcast seed.
+-- ---------------------------------------------------------------------------
+local SEED_MOD = 2147483646 -- Park-Miller modulus 2147483647 minus one; output 1..SEED_MOD
+local seedTurn = 0
+local seedLast = 172839451
+
+function Util.hashText(s, salt)
+  local h = (5381 + (tonumber(salt) or 0) % 2147483647) % 2147483647
+  s = tostring(s or "")
+  for i = 1, #s do
+    h = (h * 33 + s:byte(i) + i) % 2147483647
+  end
+  return h
+end
+
+-- Collect a text fingerprint of several public, client-side values. Every
+-- WoW global is optional and pcall-guarded so this also runs in pure Lua tests.
+function Util.entropyText()
+  local parts = {}
+  local function add(v) if v ~= nil then parts[#parts + 1] = tostring(v) end end
+  local function call(name, ...)
+    local f = rawget(_G, name)
+    if type(f) == "function" then
+      local ok, v = pcall(f, ...)
+      if ok then return v end
+    end
+  end
+  add(call("GetTime"))
+  add(call("GetTimePreciseSec"))
+  add(call("debugprofilestop"))
+  add(call("time"))
+  add(call("GetServerTime"))
+  local st = call("GetSystemTime")
+  if type(st) == "table" then
+    for _, k in ipairs({ "year", "month", "day", "hour", "minute", "second", "weekday", "yearday" }) do add(st[k]) end
+  end
+  local lt = call("GetLocalTime")
+  if type(lt) == "table" then
+    for _, k in ipairs({ "year", "month", "day", "hour", "minute", "second", "weekday", "yearday" }) do add(lt[k]) end
+  end
+  add(call("UnitGUID", "player"))
+  add(call("GetRealmName"))
+  add(call("GetNormalizedRealmName"))
+  add(call("UnitName", "player"))
+  add(call("GetLocale"))
+  add(call("GetCurrentRegion"))
+  add(call("GetBuildInfo"))
+  add(type(math) == "table" and type(math.random) == "function" and math.random(0, 2147483646) or nil)
+  seedTurn = (seedTurn % 2147483647) + 1
+  add(seedTurn)
+  return table.concat(parts, "|")
+end
+
+-- Return a fresh game seed in 1..2147483646. Even identical entropy strings
+-- produce different seeds on successive calls due to the rolling counter and
+-- previous-seed chaining; explicit entropy is accepted for deterministic tests.
+function Util.newSeed(entropy)
+  local text = entropy
+  if text == nil then text = Util.entropyText() end
+  seedTurn = (seedTurn % 2147483647) + 1
+  local h = Util.hashText(tostring(text), seedLast)
+  h = (h + seedTurn * 104729) % 2147483647
+  for i = 1, 4 do
+    seedLast = (seedLast * 48271 + h + i * 69621) % 2147483647
+    if seedLast == 0 then seedLast = 1 end
+  end
+  seedLast = seedLast % 2147483647
+  if seedLast == 0 then seedLast = 1 end
+  return ((seedLast - 1) % SEED_MOD) + 1
+end
+
 return Util

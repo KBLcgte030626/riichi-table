@@ -600,13 +600,14 @@ function Table:Refresh()
 
   -- Interaction state
   local allowed = mySeat and ses.game:getActions(mySeat) or {}
-  local discardSet, riichiSet, riichiList, tsumoAction, ankanList, kakanList = {}, {}, {}, nil, {}, {}
+  local discardSet, riichiSet, riichiList, tsumoAction, kyuushuAction, ankanList, kakanList = {}, {}, {}, nil, nil, {}, {}
   local claimActions, hasPass = {}, false
   for i = 1, #allowed do
     local a = allowed[i]
     if a.type == "discard" then discardSet[a.tile] = a
     elseif a.type == "riichi" then riichiSet[a.tile] = a; riichiList[#riichiList + 1] = a
     elseif a.type == "tsumo" then tsumoAction = a
+    elseif a.type == "kyuushu" then kyuushuAction = a
     elseif a.type == "ankan" then ankanList[#ankanList + 1] = a
     elseif a.type == "kakan" then kakanList[#kakanList + 1] = a
     elseif st.phase == "claim" and (a.type == "ron" or a.type == "pon" or a.type == "kan" or a.type == "chi" or a.type == "pass") then
@@ -725,6 +726,7 @@ function Table:Refresh()
   local claimOptions = {}
   if st.phase == "discard" and mySeat and st.turnSeat == mySeat then
     if tsumoAction then specs[#specs + 1] = { text = "自摸", style = "gold", action = tsumoAction } end
+    if kyuushuAction then specs[#specs + 1] = { text = "九种九牌", style = "green", action = kyuushuAction } end
     if #riichiList > 0 then
       if not self.riichiMode then
         specs[#specs + 1] = { text = "立直", style = "green", fn = function() self.riichiMode = true; self.prompt:SetText("立直：点击发光的牌打出"); self:Refresh() end }
