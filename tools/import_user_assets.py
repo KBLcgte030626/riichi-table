@@ -5,6 +5,7 @@
 Sources live in art-source/user/ (copied from the user-provided 麻将插件 folder on the desktop).
 Outputs:
   RiichiTable/Media/tiles.tga        8x5 atlas, 120x160 cells (34 tiles + back + 3 derived red fives)
+  After rebuilding tiles.tga, run tools/build_river_atlas.py to refresh Media/tiles_river.tga (rotated landscape cells for side rivers).
   RiichiTable/Media/riichi_100.tga   user-supplied 100-point stick, resized
   RiichiTable/Media/riichi_1000.tga  user-supplied 1000-point stick, resized
   RiichiTable/Media/table_preview.tga user-supplied clean table, resized for the lobby illustration

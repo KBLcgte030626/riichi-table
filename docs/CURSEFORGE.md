@@ -1,4 +1,4 @@
-# CurseForge submission sheet — Riichi Table 1.1.1
+# CurseForge submission sheet — Riichi Table 1.1.2
 
 CurseForge requires **English** for project names and descriptions. Paste the English text below into the project setup form. The Chinese explanations on this page are for you only and are placed after the copy-paste blocks.
 
@@ -18,7 +18,7 @@ CurseForge requires **English** for project names and descriptions. Paste the En
 | Logo | `docs/curseforge-logo.png` (512×512) |
 | Game versions on first file | **WoW Forever 1.60.1** (required); optionally the Retail 12.x versions listed in the TOC. Do not select Classic / Wrath / Titan versions. |
 | Release type | Release |
-| File to upload | `RiichiTable-v1.1.1.zip` from the GitHub Release |
+| File to upload | `RiichiTable-v1.1.2.zip` from the GitHub Release |
 | Source / GitHub | `https://github.com/<your-GitHub-username>/riichi-table` |
 
 ### Screenshots to upload
@@ -42,7 +42,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 **Riichi Table** is a complete four-player Japanese riichi mahjong addon for *World of Warcraft*. Gather friends from the same party or raid around a private table, or practise solo against three computer opponents. Everything runs inside the addon using native WoW addon messages — there is no external server, account or library dependency.
 
-> **Status:** Riichi Table 1.1.1 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment). Live-client verification on WoW Forever 1.60.1 is ongoing: 1.1.1 addresses timer and layout feedback from live testing, and real-client rendering / timing should still be confirmed. Please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
+> **Status:** Riichi Table 1.1.2 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment). Live-client verification on WoW Forever 1.60.1 is ongoing: 1.1.1 fixed timer/layout feedback from live testing and 1.1.2 makes the side-river tiles visibly sideways, and real-client rendering / timing should still be confirmed. Please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
 
 ## Features
 
@@ -53,7 +53,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 - **Practice and bot fill** — start solo practice instantly against three AI players, or fill empty online seats with bot players at game start.
 - **All calls in a large floating action dock** — self-draw, riichi / cancel riichi, closed kan, added kan, ron, pon, open kan, each possible chi sequence and pass are presented as large buttons or real tile-combination cards above your hand. One or two choices sit in a compact panel in the lower-right blank felt without covering the discard river; three or more expand into a wide dock.
 - **Per-hand shared long consideration + prominent left-side countdown** — every human discard or call decision starts with a fresh 5-second short consideration window. The 20-second long allowance is a **per-hand total** for each seat, shared across all of that seat's turns and call responses: only time spent after the 5-second short window is deducted, unused allowance carries over, and once 20 seconds have been used later decisions in that hand have only the 5-second short window until the next hand is dealt and the pool resets to 20 seconds. The remaining-time display is a large 24 px bold, left-aligned dark gold-edged card on the lower-left felt above your player panel; when a wide dock is open the countdown moves to the left end inside the dock. Short = cream, long = orange, expired = red. The random post-discard reveal pause does not consume anyone's clock.
-- **Sideways neighbour rivers** — the left and right opponents' discard rivers use two columns of up to six tiles, filled bottom-up in the outer column first, with any partial second column bottom-aligned. For example, 11 discards read as a full 6-tile column plus 5 tiles aligned at the bottom, so discards 7–11 continue beside discard 6 instead of jumping to the top of a new column. The two sides mirror each other; your own and the opposite player's rivers remain horizontal.
+- **Sideways neighbour rivers with rotated landscape tiles** — the left and right opponents' discard rivers draw each tile as a **37×28 landscape tile rotated 90° toward its owner's seat**: left-neighbour tiles rotate clockwise (face top points right), right-neighbour tiles rotate counter-clockwise (face top points left), with the two sides mirrored like the reference side view. Even one column of 1–6 discards is visibly sideways rather than a stack of upright tiles. The river uses two columns of up to six tiles, filling the inner (center-side) column first from the bottom upward, then the outer column; a partial outer column is bottom-aligned. For example, 11 discards read as an inner 6-tile column plus an outer bottom-aligned 5-tile column. Up to 24 side-river discards fit clear of the player panels; your own and the opposite player's rivers remain upright 28×37 tiles in horizontal rows, and all non-river tiles keep the original upright atlas.
 - **Readable tiles and dora markers** — bold, enlarged tile faces on a custom table, with a gold "宝" corner badge on every tile that counts as dora (dora, red fives and ura dora on a riichi win). Red fives also keep their red seal.
 - **Private call decisions** — other players' call choices no longer show "waiting for other players", "calling", or a countdown. In online games every discard is followed by a host-timed random 1–3 second pause before the call window or the next draw is revealed, so the pause itself does not tell observers whether anyone could call. A call's consideration clock starts only after that reveal, is charged to that player's per-hand long allowance, and is shown only to the player who actually has a call choice.
 - **Fresh multi-entropy seeds and unbiased dealing** — every new hand generates a fresh 31-bit seed (1..2147483646) from optional client-side entropy (high-resolution time, system/local/server time, player GUID, realm/name/locale/region/build, `math.random` and a rolling counter) mixed through a text hash and chained Park–Miller rounds. Fisher–Yates shuffling and the random first dealer use rejection sampling instead of modulo so every result is strictly uniform over the stream; deals and the first dealer are no longer clock-only or modulo-biased. The seed is still broadcast with the hand so every client reproduces the same deal for sync/verification; `/mj seed` shows the current seed and hand number. This is well-mixed pseudo-randomness (addon sandbox has no OS CSPRNG), not anti-collusion protection against a malicious host.
@@ -65,7 +65,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 ## Installation
 
-1. Download `RiichiTable-v1.1.1.zip` from the **Files** tab.
+1. Download `RiichiTable-v1.1.2.zip` from the **Files** tab.
 2. Extract it into your WoW client's `Interface/AddOns/` folder so that the resulting path is:
    `<World of Warcraft>/_forever_/Interface/AddOns/RiichiTable/RiichiTable.toc`
    (For a Retail 12.x client use that client's `Interface/AddOns/` folder.)
@@ -131,7 +131,13 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 
 ---
 
-## 3. Changelog for version 1.1.1
+## 3. Changelog for version 1.1.2
+
+### 1.1.2
+
+- **Side rivers now actually look sideways:** left/right neighbour river tiles are rendered as 37×28 landscape tiles rotated 90° (left neighbour clockwise, right neighbour counter-clockwise, mirrored toward their seats) instead of upright portrait tiles. Even a single column of six or fewer discards is now clearly sideways. The rotated cells are baked into a new pre-rotated atlas, `Media/tiles_river.tga` (1024×512; clockwise and counter-clockwise banks), generated reproducibly from `tiles.tga` by `tools/build_river_atlas.py`; top/bottom rivers and every other tile usage stay upright.
+- **Inner column first, bottom-up, bottom-aligned outer column:** side rivers fill the center-side inner column first from the bottom upward, then the outer column from its bottom upward. Eleven discards therefore show as an inner full 6-tile column plus an outer bottom-aligned 5-tile column, matching the reference perspective; up to 24 discards (four columns) fit between the player panels and the center console. Dora corner badges and the small riichi mark remain upright overlays.
+- **Tests / previews:** expanded `tests/ui_river_test.lua` to verify the landscape dimensions (37×28 vs 28×37 for horizontal rivers), the rotated atlas bank used by each side, inner-first bottom-up positions, bottom alignment and marked-discard order; 148 side-river assertions (8,659 offline assertions overall). Offline table/dock preview images refreshed (simulated UI renders, not in-game screenshots).
 
 ### 1.1.1
 
@@ -192,6 +198,7 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 - 不要直接使用 WoW 客户端原声、角色台词、游戏音乐或模仿特定 WoW 配音演员；本版语音是 VOICEVOX 合成，不是 WoW 原版，也不是暴雪官方种族配音。
 - VOICEVOX 的要求是**保留署名**：项目说明/README/在线 Credits 必须出现 `VOICEVOX:玄野武宏`、`VOICEVOX:雀松朱司`、`VOICEVOX:白上虎太郎`、`VOICEVOX:四国めたん`、`VOICEVOX:九州そら`、`VOICEVOX:中国うさぎ`、`VOICEVOX:東北ずん子`、`VOICEVOX:ずんだもん`；不署名商用在部分条款下需另行付费/申请。`Media/Sounds/VOICE_CREDITS.txt` 与 `VOICEVOX_MODEL_TERMS.txt` 必须随 zip 分发。
 - VirVox（玄野武宏、雀松朱司、白上虎太郎）与ずん子PJ（四国めたん、九州そら、中国うさぎ、東北ずん子、ずんだもん）允许商用/非商用但各有禁止用途（政治/宗教、虚假信息、侵权、名誉损害等）；本项目为免费非政治麻将插件，不要拿语音去制作政治/虚假/侵权内容。青山龍星因商业/事业主事前申请条件未纳入。
+- 1.1.2 修复：上家 / 下家牌河真正横放——牌面旋转 90° 成 37×28 横牌（左家顺时针、右家逆时针，镜像面向各自座位；使用新 `Media/tiles_river.tga`，按 `tools/build_river_atlas.py` 从 `tiles.tga` 派生）；布局改为靠桌心内侧列先填、每列自下而上，外侧第二列从底部对齐。即使只有一列 1～6 张也明显是侧向横牌。自己 / 对家与其余牌面保持原竖向图集。
 - 1.1.1 修复：长考改为每名真人「本局总计」20 秒共享池（每次决策先有全新 5 秒短考，仅超时部分扣池；用尽后本手只剩 5 秒短考；下一局重新发牌恢复 20 秒，不再每轮恢复）；剩余时间显示改为左下 24px 粗体计时卡，宽操作台时在台内左侧；上家 / 下家牌河改为 2 列×6 自下而上、第二列底部对齐并按左右镜像。
 - 1.1.0 规则：新增九种九牌 / 四风连打 / 四家立直 / 四杠散了；不付听牌料、庄家连庄且本场 +1、供托保留。多倍役满=大四喜、四暗刻单骑、纯正九莲宝灯、国士十三面各双倍并可按倍率叠加；累计役满仍单倍。头跳保留；不设流局满贯、切上满贯、三家和。
 - 随机性：每手用客户端多源熵混出新的 31 位种子，Fisher–Yates 与庄家采用拒绝采样；种子仍随开局广播，客户端可复现校验。插件沙箱无 OS CSPRNG，也防不了恶意房主，别夸大成密码学随机或防作弊。

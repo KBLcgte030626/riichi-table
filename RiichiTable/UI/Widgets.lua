@@ -175,6 +175,9 @@ function Widgets.TilePool(parent, level, maxCount)
     if opts.file then
       tex:SetTexture(Theme.MEDIA .. opts.file)
       tex:SetTexCoord(0, 1, 0, 1)
+    elseif opts.riverRot then
+      -- Side-river tile drawn from the pre-rotated landscape atlas (cw/ccw).
+      Theme.SetRiverTileTexture(tex, opts.cell or Theme.CELL_BACK, opts.riverRot)
     else
       Theme.SetTileTexture(tex, opts.cell or Theme.CELL_BACK)
     end

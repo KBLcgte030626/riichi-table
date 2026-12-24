@@ -54,6 +54,32 @@ function Theme.SetTileTexture(tex, cell)
   tex:SetTexCoord(u0, u1, v0, v1)
 end
 
+-- Sideways river atlas: 80x60 landscape cells derived from the upright atlas by
+-- tools/build_river_atlas.py. Bank "cw" (x 0..479) rotates the face clockwise for
+-- the left neighbour; bank "ccw" (x 512..991) rotates it counter-clockwise for the
+-- right neighbour. 6 columns x 7 rows per bank inside a 1024x512 texture.
+Theme.RIVER_ATLAS_W = 1024
+Theme.RIVER_ATLAS_H = 512
+Theme.RIVER_CELL_W = 80
+Theme.RIVER_CELL_H = 60
+Theme.RIVER_COLS = 6
+Theme.RIVER_BANK_X = { cw = 0, ccw = 512 }
+
+function Theme.RiverCoords(cell, rot)
+  local baseX = Theme.RIVER_BANK_X[rot or "ccw"] or Theme.RIVER_BANK_X.ccw
+  local col = cell % Theme.RIVER_COLS
+  local row = math.floor(cell / Theme.RIVER_COLS)
+  local u0 = (baseX + col * Theme.RIVER_CELL_W) / Theme.RIVER_ATLAS_W
+  local v0 = row * Theme.RIVER_CELL_H / Theme.RIVER_ATLAS_H
+  return u0, u0 + Theme.RIVER_CELL_W / Theme.RIVER_ATLAS_W, v0, v0 + Theme.RIVER_CELL_H / Theme.RIVER_ATLAS_H
+end
+
+function Theme.SetRiverTileTexture(tex, cell, rot)
+  tex:SetTexture(Theme.MEDIA .. "tiles_river.tga")
+  local u0, u1, v0, v1 = Theme.RiverCoords(cell, rot)
+  tex:SetTexCoord(u0, u1, v0, v1)
+end
+
 function Theme.CellForTile(tileId, aka, faceDown)
   if faceDown then return Theme.CELL_BACK end
   local typ = Hand.typeOf(tileId)

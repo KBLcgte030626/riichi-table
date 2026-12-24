@@ -8,6 +8,7 @@
 - 来源：用户提供的桌面目录 `麻将插件`，完整副本保存在 `art-source/user/`（`mahjong_manifest.json`、`tiles/`、`table/`、`mahjong_spritesheet.png`）。这些美术由用户提供，不是本项目从网络下载的免费素材。
 - 导入结果（由 `tools/import_user_assets.py` 生成）：
   - `RiichiTable/Media/tiles.tga`：8×5 图集、1024×1024、每格 120×160。格 0–33 为 34 张普通牌面，格 34 为牌背，格 35–37 为 `5m/5p/5s` 赤宝牌（由用户 5 万/5 筒/5 条重新上色并加「赤」印得到，源图保存在 `art-source/derived/`）。
+  - `RiichiTable/Media/tiles_river.tga`：由上述 `tiles.tga` 的牌面旋转 90° 并缩小得到的 1024×512 派生图集（顺时针与逆时针两区，每格 80×60），由 `tools/build_river_atlas.py` 生成，供上家 / 下家的横放侧向牌河使用；素材来源与许可同 `tiles.tga`（不在 MIT 内）。
   - `riichi_100.tga` / `riichi_1000.tga`：用户提供的 212×54 立直棒缩放到 160×41。
   - `table_preview.tga`：用户 1600×1600 牌桌缩放到 380×380，用于大厅里的牌桌预览。
 - 用户提供的素材未附带独立的许可证文件；如再分发本插件，请确认你拥有这些素材的使用与分发权。

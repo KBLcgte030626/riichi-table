@@ -427,7 +427,7 @@ do
   local M4 = { { kind = "pon", tiles = { cid(33, 1), cid(33, 2), cid(33, 3) }, tile = cid(33, 1), calledBy = cid(33, 1), from = 3 } }
   local D1 = { makeDiscard(cid(1, 3)), makeDiscard(cid(17, 1)), makeDiscard(cid(28, 1)), makeDiscard(cid(27, 4)) }
   -- 11 discards each for the two side neighbours so the preview shows the full
-  -- two-column, bottom-up, bottom-aligned sideways rivers (6 + 5 tiles).
+  -- sideways landscape rivers: two columns, bottom-up, inner first, bottom-aligned (6 + 5 tiles).
   local D2 = { makeDiscard(cid(3, 4)), makeDiscard(cid(30, 2)), makeDiscard(cid(10, 2)), makeDiscard(cid(15, 2)), makeDiscard(cid(27, 2)),
     makeDiscard(cid(6, 4)), makeDiscard(cid(16, 1)), makeDiscard(cid(19, 1)), makeDiscard(cid(24, 2)), makeDiscard(cid(33, 4)), makeDiscard(cid(34, 1)) }
   local D3 = { makeDiscard(cid(2, 2)), makeDiscard(cid(8, 2)), makeDiscard(cid(12, 2)), makeDiscard(cid(29, 2), true), makeDiscard(cid(22, 2)), makeDiscard(cid(32, 2)) }

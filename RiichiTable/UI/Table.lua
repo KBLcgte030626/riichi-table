@@ -579,26 +579,31 @@ function Table:Refresh()
     for i = 1, math.min(#list, cfg.max) do
       local e = list[i]
       local idx = i - 1
-      local x, y
+      local x, y, w, h, rot
       if cfg.kind == "h" then
         local c, r = idx % 7, math.floor(idx / 7)
         x = cfg.x0 + c * 29
         y = cfg.y0 + r * cfg.dy
+        w, h = RIVER_W, RIVER_H
       else
-        -- Side rivers (left / right neighbours): read from their own perspective
-        -- in two columns of six, filled from the BOTTOM upward. The newest tile
-        -- therefore always lands at the bottom of a column, and a partial second
-        -- column is bottom-aligned (so a short river is not stranded at the top).
+        -- Sideways side rivers (left / right neighbours): landscape tiles rotated
+        -- 90 degrees toward that neighbour's seat (left neighbour clockwise, right
+        -- neighbour counter-clockwise), in two columns of six. Fill each column
+        -- from the BOTTOM upward, inner (center-side) column first, then the outer
+        -- column starts at the bottom and continues upward; a partial second column
+        -- is therefore bottom-aligned instead of hanging from the top.
         local c, r = math.floor(idx / 6), 5 - (idx % 6)
         x = cfg.x0 + c * cfg.dx
-        y = cfg.y0 + r * 39
+        y = cfg.y0 + r * cfg.dy
+        w, h = RIVER_H, RIVER_W
+        rot = cfg.rot
       end
       local badge, isTypeDora, isAka = doraMark(e.tile, aka, doraTypes)
       local lines = { e.riichi and "立直宣言牌" or "牌河弃牌" }
       local dtip = doraTip(isTypeDora, isAka)
       if dtip then lines[#lines + 1] = dtip end
       pool:Add({
-        cell = Theme.CellForTile(e.tile, aka, false), x = x, y = y, w = RIVER_W, h = RIVER_H, mark = e.riichi or false,
+        cell = Theme.CellForTile(e.tile, aka, false), x = x, y = y, w = w, h = h, riverRot = rot, mark = e.riichi or false,
         dora = badge,
         tipTitle = Hand.tileName(e.tile, aka),
         tipLines = lines,
@@ -608,8 +613,12 @@ function Table:Refresh()
   end
   drawRiver(posSeat.top, { kind = "h", x0 = 405, y0 = 142, dy = 40, max = 28 })
   drawRiver(posSeat.bottom, { kind = "h", x0 = 405, y0 = 520, dy = -40, max = 28 })
-  drawRiver(posSeat.left, { kind = "v", x0 = 258, y0 = 236, dx = 31, max = 24 })
-  drawRiver(posSeat.right, { kind = "v", x0 = 764, y0 = 236, dx = -31, max = 24 })
+  -- Sideways neighbours: inner column starts at x305 (left) / x682 (right), 37x28
+  -- landscape tiles with 40px column pitch and 31px row pitch. With up to four
+  -- columns (24 discards) left fits x185..342 and right x682..839, clear of the
+  -- player panels (end x164 / start x860) and of the centre console.
+  drawRiver(posSeat.left, { kind = "v", x0 = 305, y0 = 260, dx = -40, dy = 31, rot = "cw", max = 24 })
+  drawRiver(posSeat.right, { kind = "v", x0 = 682, y0 = 260, dx = 40, dy = 31, rot = "ccw", max = 24 })
 
   -- Interaction state
   local allowed = mySeat and ses.game:getActions(mySeat) or {}

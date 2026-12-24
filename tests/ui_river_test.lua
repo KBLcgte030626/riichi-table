@@ -108,9 +108,11 @@ do
     local d = b.data
     if b:IsShown() and d and d.tipLines and (d.tipLines[1] == "牌河弃牌" or d.tipLines[1] == "立直宣言牌") then
       local rb = b:Resolve()
+      local tex = d.tex
       river[#river + 1] = {
         x = math.floor(rb.left + 0.5), y = math.floor(rb.top + 0.5),
         w = b:GetWidth(), h = b:GetHeight(),
+        texPath = tex and tex.texPath or "", coords = tex and tex.coords or nil,
         marked = item.mark and item.mark:IsShown() or false,
         riichi = d.tipLines[1] == "立直宣言牌",
       }
@@ -128,37 +130,59 @@ do
   eq(#left, 11, "left neighbour river has 11 tiles"); eq(#right, 11, "right neighbour river has 11 tiles")
   eq(#top, 11, "top river remains a horizontal 7-per-row layout"); eq(#bottom, 11, "bottom river remains a horizontal 7-per-row layout")
 
+  -- Side rivers use the derived landscape tiles_river.tga atlas rotated 90 degrees:
+  -- left neighbour = clockwise bank (u < 0.5), right neighbour = counter-clockwise
+  -- bank (u >= 0.5). Horizontal top/bottom rivers keep upright tiles.tga.
+  for _, r in ipairs(left) do
+    check(r.w == 37 and r.h == 28, "left neighbour tile is a 37x28 sideways landscape tile", tostring(r.w) .. "x" .. tostring(r.h))
+    check(r.texPath:find("tiles_river.tga", 1, true) ~= nil, "left neighbour uses the rotated tiles_river atlas", r.texPath)
+    check(r.coords ~= nil and r.coords[1] < 0.47 and r.coords[2] <= 0.47, "left neighbour tile comes from the clockwise bank", r.coords and tostring(r.coords[1]) .. ".." .. tostring(r.coords[2]))
+  end
+  for _, r in ipairs(right) do
+    check(r.w == 37 and r.h == 28, "right neighbour tile is a 37x28 sideways landscape tile", tostring(r.w) .. "x" .. tostring(r.h))
+    check(r.texPath:find("tiles_river.tga", 1, true) ~= nil, "right neighbour uses the rotated tiles_river atlas", r.texPath)
+    check(r.coords ~= nil and r.coords[1] >= 0.5 and r.coords[2] <= 0.97, "right neighbour tile comes from the counter-clockwise bank", r.coords and tostring(r.coords[1]) .. ".." .. tostring(r.coords[2]))
+  end
+  for _, r in ipairs(top) do
+    check(r.w == 28 and r.h == 37, "top river tile remains 28x37 upright", tostring(r.w) .. "x" .. tostring(r.h))
+    check(r.texPath:find("tiles.tga", 1, true) ~= nil and r.texPath:find("tiles_river.tga", 1, true) == nil, "top river uses the original upright atlas", r.texPath)
+  end
+  for _, r in ipairs(bottom) do
+    check(r.w == 28 and r.h == 37, "bottom river tile remains 28x37 upright", tostring(r.w) .. "x" .. tostring(r.h))
+    check(r.texPath:find("tiles.tga", 1, true) ~= nil and r.texPath:find("tiles_river.tga", 1, true) == nil, "bottom river uses the original upright atlas", r.texPath)
+  end
+
   local function byX(list, x)
     local out = {}
     for _, r in ipairs(list) do if r.x == x then out[#out + 1] = r end end
     table.sort(out, function(a, b) return a.y > b.y end) -- bottom (largest y) first
     return out
   end
-  local lOuter, lInner = byX(left, 258), byX(left, 289)
-  eq(#lOuter, 6, "left river outer column holds the first six discards"); eq(#lInner, 5, "left river inner column holds the next five discards")
-  local rOuter, rInner = byX(right, 764), byX(right, 733)
-  eq(#rOuter, 6, "right river outer column holds the first six discards"); eq(#rInner, 5, "right river inner column holds the next five discards")
-  for _, r in ipairs(river) do check(r.w == 28 and r.h == 37, "river tile uses 28x37 upright tile card", tostring(r.w) .. "x" .. tostring(r.h)) end
+  -- Inner (center-side) column is filled first, bottom-up, then the outer column.
+  local lInner, lOuter = byX(left, 305), byX(left, 265)
+  eq(#lInner, 6, "left river inner column holds the first six sideways tiles"); eq(#lOuter, 5, "left river outer column holds the next five tiles")
+  local rInner, rOuter = byX(right, 682), byX(right, 722)
+  eq(#rInner, 6, "right river inner column holds the first six sideways tiles"); eq(#rOuter, 5, "right river outer column holds the next five tiles")
 
-  -- Expected geometry: columns read bottom -> top; second column starts at the
-  -- bottom (y=431), not at the top (y=236). This mirrors the reference image.
-  local ysOuter6 = { 431, 392, 353, 314, 275, 236 }
-  local ysInner5 = { 431, 392, 353, 314, 275 }
-  for idx, spec in ipairs({ { lOuter, ysOuter6 }, { lInner, ysInner5 } }) do
+  -- Landscape rows: y = 260 + r*31, bottom row (discard 1) first, then upward.
+  -- A five-tile outer column fills bottom rows 1..5 and leaves the top row empty.
+  local ysInner6 = { 415, 384, 353, 322, 291, 260 }
+  local ysOuter5 = { 415, 384, 353, 322, 291 }
+  for idx, spec in ipairs({ { lInner, ysInner6 }, { lOuter, ysOuter5 } }) do
     local cols, ys = spec[1], spec[2]
     for i = 1, #ys do
       local tile = cols[i]
-      check(tile ~= nil and tile.y == ys[i], "left river " .. (idx == 1 and "outer" or "inner") .. " column discard " .. i .. " y=" .. ys[i], tile and tile.y)
+      check(tile ~= nil and tile.y == ys[i], "left river " .. (idx == 1 and "inner" or "outer") .. " column discard " .. i .. " y=" .. ys[i], tile and tile.y)
     end
   end
-  for idx, spec in ipairs({ { rOuter, ysOuter6 }, { rInner, ysInner5 } }) do
+  for idx, spec in ipairs({ { rInner, ysInner6 }, { rOuter, ysOuter5 } }) do
     local cols, ys = spec[1], spec[2]
     for i = 1, #ys do
       local tile = cols[i]
-      check(tile ~= nil and tile.y == ys[i], "right river " .. (idx == 1 and "outer" or "inner") .. " column discard " .. i .. " y=" .. ys[i], tile and tile.y)
+      check(tile ~= nil and tile.y == ys[i], "right river " .. (idx == 1 and "inner" or "outer") .. " column discard " .. i .. " y=" .. ys[i], tile and tile.y)
     end
   end
-  check(ysInner5[1] == 431 and ysOuter6[6] == 236, "second column is bottom-aligned while first column spans all six rows")
+  check(ysOuter5[1] == 415 and ysInner6[6] == 260, "outer second column is bottom-aligned while inner column spans all six sideways rows")
 
   local function markedAt(list, x, y)
     for _, r in ipairs(list) do
@@ -166,10 +190,10 @@ do
     end
     return false
   end
-  check(markedAt(left, 258, 431), "left river discard 1 sits at bottom of outer column")
-  check(markedAt(left, 289, 431), "left river discard 7 starts second column at bottom, directly adjacent to discard 6 above")
-  check(markedAt(right, 764, 236), "right river discard 6 sits at top of full outer column")
-  check(markedAt(right, 733, 275), "right river discard 11 sits one row below the top in bottom-aligned inner column")
+  check(markedAt(left, 305, 415), "left river discard 1 sits at bottom of inner column")
+  check(markedAt(left, 265, 415), "left river discard 7 starts outer column at bottom, directly beside discard 6")
+  check(markedAt(right, 682, 260), "right river discard 6 sits at top of full inner column")
+  check(markedAt(right, 722, 291), "right river discard 11 sits at top of the bottom-aligned outer column, one row below the block top")
   -- Re-drawing the same state must not duplicate or shift side-river tiles.
   App:Refresh()
   local again = 0

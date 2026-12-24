@@ -32,7 +32,7 @@ for base, dirs, files in os.walk(ADDON):
         entries.append((rel, full))
 # TOC first, then alphabetical
 entries.sort(key=lambda e: (0 if e[0] == "RiichiTable.toc" else 1, e[0]))
-for need in ("RiichiTable.toc", "Bootstrap.lua", "UI/App.lua", "Media/tiles.tga",
+for need in ("RiichiTable.toc", "Bootstrap.lua", "UI/App.lua", "Media/tiles.tga", "Media/tiles_river.tga",
              "Media/fonts/RiichiSans-Regular.ttf", "Media/fonts/RiichiSans-Bold.ttf",
              "Media/fonts/OFL-NotoSansSC.txt", "LICENSE.txt",
              "Media/Sounds/tile_click.mp3", "Media/Sounds/CREDITS.txt",
