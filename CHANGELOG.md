@@ -1,5 +1,11 @@
 # Riichi Table — Changelog
 
+## 1.0.9 (2026-12-25)
+
+- **Automatic race + gender voice casting:** the default voice mode is now `auto`. The addon reads the public in-game race and sex of seated party/raid members (`UnitRace` / `UnitSex`) and picks one of the eight VOICEVOX voices as an original style match; see `docs/VOICES.md` for the full 26-race table. No extra network messages are needed. Bots, spectators, offline seats, unknown future races and restricted secret values fall back to seat rotation (or a gender-appropriate voice). This is not an official Blizzard race voice or actor imitation.
+- Manual overrides remain: `/mj voice auto` (default), `/mj voice ensemble`, `/mj voice 1`–`8`, `/mj voice off`, `/mj voice test`. The help-panel 语音 button now cycles 自动 → 轮换 → the eight voices → 关 → 自动, and starts as 语音：自动.
+- Added `docs/VOICES.md` and tests for all race/sex combinations, App UnitRace/UnitSex reading, fallbacks and manual overrides. No audio files or VOICEVOX credits changed.
+
 ## 1.0.8 (2026-12-25)
 
 - **VOICEVOX Japanese call voices:** eight selectable voices now call chi (チー), pon (ポン), kan (カン), riichi (リーチ), ron (ロン) and tsumo (ツモ). Default ensemble mode gives each seat a different voice (Dealer: 玄野武宏, South: 四国めたん, West: 雀松朱司, North: 九州そら); choose one voice for every call, rotate the cast, or turn call voices off while keeping the wood discard click.

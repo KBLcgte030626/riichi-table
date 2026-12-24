@@ -17,14 +17,14 @@ do
   local db = {}
   local player = Sound.new({ db = db, play = function(path, channel) played[#played + 1] = { path, channel }; return true end })
   check(player:IsEnabled() == true, "sound enabled by default")
-  check(player:GetVoiceSetting() == "ensemble", "voice ensemble by default")
+  check(player:GetVoiceSetting() == "auto", "voice auto-by-race/sex by default")
   check(db.sound == nil and db.voice == nil, "defaults are not written until changed")
 
   check(player:OnCue({ cue = "discard", seat = 1 }) == true, "discard cue plays")
   check(#played == 1 and played[1][1] == Sound.ROOT .. "tile_click.mp3" and played[1][2] == "SFX", "wood click uses expected asset and SFX channel", tail(played) and tail(played)[1])
   check(player:OnCue("discard") == true, "string cue name is accepted")
 
-  -- ensemble: seat 1 kurono, seat 2 metan, seat 3 akashi, seat 4 sora
+  -- auto with no unit profile falls back to ensemble: seat 1 kurono, seat 2 metan, seat 3 akashi, seat 4 sora
   check(player:OnCue({ cue = "chi", seat = 2 }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "metan_chi.ogg", "ensemble seat 2 chi uses metan voice", tail(played) and tail(played)[1])
   check(player:OnCue({ cue = "pon", seat = 3 }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "akashi_pon.ogg", "ensemble seat 3 pon uses akashi voice", tail(played) and tail(played)[1])
   check(player:OnCue({ cue = "kan", seat = 4 }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "sora_kan.ogg", "ensemble seat 4 kan uses sora voice", tail(played) and tail(played)[1])
@@ -68,10 +68,10 @@ do
   check(restored:IsEnabled() == true and restored:GetVoiceSetting() == "ensemble", "sound and voice settings read back from db")
   check(restored:SetVoiceSetting("zundamon") == "zundamon", "voice name string is accepted")
   local seqplayer = Sound.new({ play = function() end })
-  local want = { "kurono", "akashi", "kotarou", "metan", "sora", "usagi", "zunko", "zundamon", "off", "ensemble" }
+  local want = { "ensemble", "kurono", "akashi", "kotarou", "metan", "sora", "usagi", "zunko", "zundamon", "off", "auto" }
   local okCycle = true
   for i = 1, #want do if seqplayer:CycleVoiceSetting() ~= want[i] then okCycle = false; break end end
-  check(okCycle, "help button cycle covers ensemble, all 8 voices, off, and wraps")
+  check(okCycle, "help button cycle covers auto, ensemble, all 8 voices, off, and wraps")
 
   local bad = Sound.new({ play = function() error("missing audio device") end })
   check(bad:OnCue("discard") == false and bad:OnCue({ cue = "win", seat = 1, method = "ron" }) == false, "playback errors are swallowed for taps and voices")
@@ -114,7 +114,114 @@ do
   local ft = assert(io.open(root .. "/RiichiTable/Media/Sounds/VOICEVOX_MODEL_TERMS.txt", "r"))
   local termsText = ft:read("*a"); ft:close()
   check(termsText:find("VOICEVOX", 1, true) ~= nil and termsText:find("利用規約", 1, true) ~= nil, "official VOICEVOX model terms bundled")
-  check(Sound.NormalizeVoice("3") == "kotarou" and Sound.NormalizeVoice("0") == "off" and Sound.NormalizeVoice(5) == "sora" and Sound.NormalizeVoice("auto") == "ensemble", "voice aliases normalize correctly")
+  check(Sound.NormalizeVoice("3") == "kotarou" and Sound.NormalizeVoice("0") == "off" and Sound.NormalizeVoice(5) == "sora" and Sound.NormalizeVoice("auto") == "auto" and Sound.NormalizeVoice("on") == "auto" and Sound.NormalizeVoice("race") == "auto" and Sound.NormalizeVoice("ensemble") == "ensemble" and Sound.NormalizeVoice("seat") == "ensemble", "voice aliases normalize correctly")
+end
+
+-- Race + sex automatic casting ------------------------------------------------
+do
+  local rows = 0
+  for race, row in pairs(Sound.RACE_VOICES) do
+    rows = rows + 1
+    check(Sound.VOICES[row.male] ~= nil and Sound.VOICES[row.female] ~= nil, "race table voice keys valid for " .. race)
+  end
+  check(rows == 26, "26 playable race families mapped", rows)
+
+  local cases = {
+    { { english = "Human", localized = "人类", id = 1, sex = 2 }, "kurono", "Human male" },
+    { { english = "Human", sex = 3 }, "metan", "Human female" },
+    { { english = "Orc", sex = 2 }, "akashi", "Orc male" },
+    { { localized = "兽人", sex = 3 }, "metan", "Orc female zhCN" },
+    { { english = "Dwarf", sex = 2 }, "kurono", "Dwarf male" },
+    { { english = "Dwarf", sex = 3 }, "zunko", "Dwarf female" },
+    { { english = "Night Elf", sex = 2 }, "akashi", "Night Elf male" },
+    { { localized = "暗夜精灵", sex = 3 }, "sora", "Night Elf female zhCN" },
+    { { english = "Scourge", sex = 2 }, "akashi", "Undead male" },
+    { { english = "Scourge", sex = 3 }, "usagi", "Undead female" },
+    { { english = "Tauren", sex = 2 }, "akashi", "Tauren male" },
+    { { english = "Tauren", sex = 3 }, "zunko", "Tauren female" },
+    { { english = "Gnome", sex = 2 }, "kotarou", "Gnome male" },
+    { { english = "Gnome", sex = 3 }, "zundamon", "Gnome female" },
+    { { english = "Troll", sex = 2 }, "kurono", "Troll male" },
+    { { english = "Troll", sex = 3 }, "metan", "Troll female" },
+    { { english = "Goblin", sex = 2 }, "kotarou", "Goblin male" },
+    { { english = "Goblin", sex = 3 }, "zundamon", "Goblin female" },
+    { { english = "Blood Elf", sex = 2 }, "kurono", "Blood Elf male" },
+    { { localized = "血精灵", sex = 3 }, "sora", "Blood Elf female zhCN" },
+    { { english = "Draenei", sex = 2 }, "akashi", "Draenei male" },
+    { { english = "Draenei", sex = 3 }, "zunko", "Draenei female" },
+    { { english = "Worgen", sex = 2 }, "akashi", "Worgen male" },
+    { { english = "Worgen", sex = 3 }, "metan", "Worgen female" },
+    { { english = "Pandaren", sex = 2 }, "kurono", "Pandaren male" },
+    { { english = "Pandaren", sex = 3 }, "zunko", "Pandaren female" },
+    { { english = "Nightborne", sex = 2 }, "akashi", "Nightborne male" },
+    { { english = "Nightborne", sex = 3 }, "sora", "Nightborne female" },
+    { { english = "Highmountain Tauren", sex = 2 }, "akashi", "Highmountain male" },
+    { { english = "Highmountain Tauren", sex = 3 }, "zunko", "Highmountain female" },
+    { { localized = "至高岭牛头人", sex = 3 }, "zunko", "Highmountain female zhCN" },
+    { { english = "Void Elf", sex = 2 }, "akashi", "Void Elf male" },
+    { { english = "Void Elf", sex = 3 }, "usagi", "Void Elf female" },
+    { { english = "Lightforged Draenei", sex = 2 }, "kurono", "Lightforged male" },
+    { { english = "Lightforged Draenei", sex = 3 }, "metan", "Lightforged female" },
+    { { english = "Zandalari Troll", sex = 2 }, "akashi", "Zandalari male" },
+    { { english = "Zandalari Troll", sex = 3 }, "sora", "Zandalari female" },
+    { { english = "Kul Tiran", sex = 2 }, "kurono", "Kul Tiran male" },
+    { { english = "Kul Tiran", sex = 3 }, "metan", "Kul Tiran female" },
+    { { english = "Vulpera", sex = 2 }, "kotarou", "Vulpera male" },
+    { { english = "Vulpera", sex = 3 }, "zundamon", "Vulpera female" },
+    { { english = "Mag'har Orc", sex = 2 }, "akashi", "Mag'har male" },
+    { { localized = "玛格汉兽人", sex = 3 }, "metan", "Mag'har female zhCN" },
+    { { english = "Dark Iron Dwarf", sex = 2 }, "kurono", "Dark Iron male" },
+    { { english = "Dark Iron Dwarf", sex = 3 }, "metan", "Dark Iron female" },
+    { { english = "Mechagnome", sex = 2 }, "kotarou", "Mechagnome male" },
+    { { english = "Mechagnome", sex = 3 }, "zundamon", "Mechagnome female" },
+    { { english = "Dracthyr", sex = 2 }, "kurono", "Dracthyr male" },
+    { { english = "Dracthyr", sex = 3 }, "usagi", "Dracthyr female" },
+    { { english = "Earthen", sex = 2 }, "akashi", "Earthen male" },
+    { { english = "Earthen", sex = 3 }, "zunko", "Earthen female" },
+    { { english = "Harronir", sex = 2 }, "akashi", "Harronir male" },
+    { { english = "Haranir", sex = 3 }, "usagi", "Haranir female" },
+    { { english = "Harronir", localized = "哈籁尼尔", sex = 3 }, "usagi", "Harronir zhCN" },
+    { { id = 10, sex = 2 }, "kurono", "id-only Blood Elf male" },
+    { { id = 4, sex = 3 }, "sora", "id-only Night Elf female" },
+    { { id = 6, sex = 2 }, "akashi", "id-only Tauren male" },
+    { { id = 7, sex = 3 }, "zundamon", "id-only Gnome female" },
+    { { english = "Human" }, "kurono", "known race with unknown sex uses default" },
+  }
+  for _, c in ipairs(cases) do
+    local got = Sound.VoiceForProfile(c[1], 1)
+    check(got == c[2], "auto casting: " .. c[3], got)
+  end
+  check(Sound.VoiceForProfile({ english = "Brand New Future Race", sex = 2 }, 1) == "kurono" and Sound.VoiceForProfile({ english = "Brand New Future Race", sex = 2 }, 2) == "akashi", "unknown future race male keeps gender with seat variation")
+  check(Sound.VoiceForProfile({ english = "Brand New Future Race", sex = 3 }, 1) == "metan" and Sound.VoiceForProfile({ english = "Brand New Future Race", sex = 3 }, 2) == "sora" and Sound.VoiceForProfile({ english = "Brand New Future Race", sex = 3 }, 3) == "usagi" and Sound.VoiceForProfile({ english = "Brand New Future Race", sex = 3 }, 4) == "zunko", "unknown future race female keeps gender with seat variation")
+  check(Sound.VoiceForProfile({ english = "Brand New Future Race" }, 1) == nil and Sound.VoiceForProfile(nil, 1) == nil, "unknown race and unknown sex returns nil for ensemble fallback")
+  check(Sound.NormalizeSex("female") == "female" and Sound.NormalizeSex("M") == "male" and Sound.NormalizeSex(3) == "female" and Sound.NormalizeSex(2) == "male" and Sound.NormalizeSex(1) == nil, "sex codes 2/3 normalize to male/female")
+
+  -- Auto player with a real profile callback, including the fallback and manual override paths.
+  local played = {}
+  local profiles = {
+    [1] = { english = "Human", localized = "人类", id = 1, sex = 2 },
+    [2] = { english = "Night Elf", localized = "暗夜精灵", id = 4, sex = 3 },
+    [3] = { english = "Gnome", localized = "侏儒", id = 7, sex = 2 },
+    [4] = { english = "Unknown Future Race", sex = 3 },
+  }
+  local calls = 0
+  local auto = Sound.new({ play = function(path) played[#played + 1] = path; return true end, profile = function(seat) calls = calls + 1; return profiles[seat] end })
+  check(auto:GetVoiceSetting() == "auto" and auto:OnCue({ cue = "chi", seat = 1 }) and tail(played) == Sound.VOICE_ROOT .. "kurono_chi.ogg", "auto mode reads profile: Human male -> kurono")
+  check(auto:OnCue({ cue = "pon", seat = 2 }) and tail(played) == Sound.VOICE_ROOT .. "sora_pon.ogg", "auto mode reads profile: Night Elf female -> sora")
+  check(auto:OnCue({ cue = "kan", seat = 3 }) and tail(played) == Sound.VOICE_ROOT .. "kotarou_kan.ogg", "auto mode reads profile: Gnome male -> kotarou")
+  check(auto:OnCue({ cue = "win", seat = 4, method = "tsumo" }) and tail(played) == Sound.VOICE_ROOT .. "zunko_tsumo.ogg", "auto mode unknown race female still gets a female voice")
+  local beforeAutoRiichi = #played
+  check(auto:OnCue({ cue = "discard", seat = 2, riichi = true }) == false and #played == beforeAutoRiichi, "auto mode riichi discard defers click to the resolved caller voice")
+  check(auto:OnCue({ cue = "riichi", seat = 2 }) and tail(played) == Sound.VOICE_ROOT .. "sora_riichi.ogg", "auto mode riichi voice follows resolved caller sex/race")
+  check(auto:OnCue({ cue = "discard", seat = 2 }) and tail(played) == Sound.ROOT .. "tile_click.mp3", "auto mode normal discard still plays wood click regardless of profile")
+  auto:SetVoiceSetting("ensemble")
+  local beforeManualCalls = calls
+  check(auto:OnCue({ cue = "chi", seat = 2 }) and tail(played) == Sound.VOICE_ROOT .. "metan_chi.ogg" and calls == beforeManualCalls, "manual ensemble overrides race profile without querying unit APIs")
+  auto:SetVoiceSetting("auto")
+  local failing = Sound.new({ play = function(path) played[#played + 1] = path; return true end, profile = function() error("unit unavailable") end })
+  check(failing:OnCue({ cue = "pon", seat = 3 }) and tail(played) == Sound.VOICE_ROOT .. "akashi_pon.ogg", "profile callback error falls back to ensemble safely")
+  local nilProfile = Sound.new({ play = function(path) played[#played + 1] = path; return true end, profile = function() return nil end })
+  check(nilProfile:OnCue({ cue = "kan", seat = 4 }) and tail(played) == Sound.VOICE_ROOT .. "sora_kan.ogg", "missing unit/race profile falls back to ensemble")
 end
 
 -- Snapshot / Diff pure transition rules --------------------------------------

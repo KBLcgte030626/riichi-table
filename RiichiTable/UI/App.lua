@@ -25,6 +25,14 @@ local function canonicalUnitId(unit, myRealm)
   return name .. "-" .. realm
 end
 
+local function isSecretValue(v)
+  if type(issecretvalue) == "function" then
+    local ok, res = pcall(issecretvalue, v)
+    return ok and res == true
+  end
+  return false
+end
+
 function App:Now()
   if type(GetTime) == "function" then return GetTime() end
   return os.clock()
@@ -102,6 +110,63 @@ function App:GetGroupIds()
   return ids
 end
 
+-- Same roster as GetGroupIds, but returns unit tokens in scan order. Used only
+-- to read public UnitRace/UnitSex for automatic call-voice casting.
+function App:GetGroupUnitTokens()
+  local units = {}
+  local function add(unit)
+    if type(UnitExists) == "function" then
+      local ok, exists = pcall(UnitExists, unit)
+      if ok and exists == false then return end
+    end
+    units[#units + 1] = unit
+  end
+  add("player")
+  if type(IsInRaid) == "function" and IsInRaid() then
+    local n = type(GetNumGroupMembers) == "function" and GetNumGroupMembers() or 0
+    for i = 1, n do add("raid" .. i) end
+  elseif type(IsInGroup) == "function" and IsInGroup() then
+    local n = type(GetNumGroupMembers) == "function" and GetNumGroupMembers() or 0
+    for i = 1, n - 1 do add("party" .. i) end
+  end
+  return units
+end
+
+-- Public client-side race/sex for a game seat. Returns nil when the seat is a
+-- bot/offline/spectator not in the group, or when the client hides the values
+-- (12.x secret values in restricted contexts). Never compare a secret value.
+function App:GetSeatProfile(seat)
+  local ses = self.session
+  if not ses or not self.myRealm then return nil end
+  local id = (ses.game and ses.game.seats and ses.game.seats[seat])
+    or (ses.room and ses.room.members and ses.room.members[seat])
+  if type(id) ~= "string" or id == "" then return nil end
+  local unit
+  for _, u in ipairs(self:GetGroupUnitTokens()) do
+    if canonicalUnitId(u, self.myRealm) == id then unit = u; break end
+  end
+  if not unit then return nil end
+  local localized, english, raceID
+  if type(UnitRace) == "function" then
+    local ok, a, b, c = pcall(UnitRace, unit)
+    if ok then localized, english, raceID = a, b, c end
+  end
+  if isSecretValue(localized) then localized = nil end
+  if isSecretValue(english) then english = nil end
+  if isSecretValue(raceID) then raceID = nil end
+  local sex
+  if type(UnitSex) == "function" then
+    local ok, s = pcall(UnitSex, unit)
+    if ok and not isSecretValue(s) then sex = s end
+  end
+  if type(localized) ~= "string" then localized = nil end
+  if type(english) ~= "string" then english = nil end
+  if type(raceID) ~= "number" then raceID = type(raceID) == "string" and tonumber(raceID) or nil end
+  if type(sex) ~= "number" then sex = type(sex) == "string" and tonumber(sex) or nil end
+  if not localized and not english and not raceID then return nil end
+  return { localized = localized, english = english, id = raceID, sex = sex }
+end
+
 function App:AddChat(text)
   local msg = "|cffd9b56c【雀友日麻】|r " .. tostring(text)
   if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then DEFAULT_CHAT_FRAME:AddMessage(msg)
@@ -163,7 +228,12 @@ function App:InitDB()
   if type(self.db.pos) ~= "table" then self.db.pos = nil end
   self.db.version = NS.VERSION
   if self.db.sound == nil then self.db.sound = true end
-  if Sound then self.sound = Sound.new({ enabled = self.db.sound ~= false, db = self.db }) end
+  if Sound then
+    self.sound = Sound.new({
+      enabled = self.db.sound ~= false, db = self.db,
+      profile = function(seat) return self:GetSeatProfile(seat) end,
+    })
+  end
 end
 
 function App:SavePosition()
@@ -648,7 +718,7 @@ function App:OnSlash(msg)
   elseif m == "voice" or m == "voices" or m == "voice list" then
     if self.sound and Sound then
       self:AddChat("当前鸣牌语音：" .. Sound.VoiceDisplay(self.sound:GetVoiceSetting()) .. "。可选编号：" .. self:VoiceListText() .. "。")
-      self:AddChat("切换：|cffffffcc/mj voice 1～8|r 单人声线；|cffffffcc/mj voice ensemble|r 按座位轮换；|cffffffcc/mj voice off|r 关闭语音；|cffffffcc/mj voice test|r 试听。")
+      self:AddChat("切换：|cffffffcc/mj voice auto|r 按角色种族与性别自动；|cffffffcc/mj voice ensemble|r 按座位轮换；|cffffffcc/mj voice 1～8|r 固定声线；|cffffffcc/mj voice off|r 关闭；|cffffffcc/mj voice test|r 试听。")
     else
       self:AddChat("语音模块尚未初始化。")
     end
@@ -656,7 +726,7 @@ function App:OnSlash(msg)
     if not self.sound or not Sound then
       self:AddChat("语音模块尚未初始化。")
     elseif self.sound:GetVoiceSetting() == "off" then
-      self:AddChat("当前鸣牌语音已关闭；输入 |cffffffcc/mj voice 1～8|r 或 |cffffffcc/mj voice ensemble|r 开启后再试听。")
+      self:AddChat("当前鸣牌语音已关闭；输入 |cffffffcc/mj voice auto|r、|cffffffcc/mj voice 1～8|r 或 |cffffffcc/mj voice ensemble|r 开启后再试听。")
     else
       local seat = (self.session and self.session.mySeat) or 1
       if self.sound:PlayVoice("ron", seat, true) then

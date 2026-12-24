@@ -1,4 +1,4 @@
-# CurseForge submission sheet — Riichi Table 1.0.8
+# CurseForge submission sheet — Riichi Table 1.0.9
 
 CurseForge requires **English** for project names and descriptions. Paste the English text below into the project setup form. The Chinese explanations on this page are for you only and are placed after the copy-paste blocks.
 
@@ -18,7 +18,7 @@ CurseForge requires **English** for project names and descriptions. Paste the En
 | Logo | `docs/curseforge-logo.png` (512×512) |
 | Game versions on first file | **WoW Forever 1.60.1** (required); optionally the Retail 12.x versions listed in the TOC. Do not select Classic / Wrath / Titan versions. |
 | Release type | Release |
-| File to upload | `RiichiTable-v1.0.8.zip` from the GitHub Release |
+| File to upload | `RiichiTable-v1.0.9.zip` from the GitHub Release |
 | Source / GitHub | `https://github.com/<your-GitHub-username>/riichi-table` |
 
 ### Screenshots to upload
@@ -40,7 +40,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 **Riichi Table** is a complete four-player Japanese riichi mahjong addon for *World of Warcraft*. Gather friends from the same party or raid around a private table, or practise solo against three computer opponents. Everything runs inside the addon using native WoW addon messages — there is no external server, account or library dependency.
 
-> **Status:** Riichi Table 1.0.8 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment). Live-client verification on WoW Forever 1.60.1 is still pending / ongoing, so please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
+> **Status:** Riichi Table 1.0.9 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment). Live-client verification on WoW Forever 1.60.1 is still pending / ongoing, so please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
 
 ## Features
 
@@ -52,12 +52,12 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 - **Private call decisions** — other players' call choices no longer show "waiting for other players", "calling", or a countdown. In online games every discard is followed by a host-timed random 1–3 second pause before the call window or the next draw is revealed, so the pause itself does not tell observers whether anyone could call. The 25-second consideration clock only starts after that reveal and is shown only to the player who actually has a call choice.
 - **Random first dealer** — the first dealer of every new game is chosen randomly among the four seats from the game seed instead of always being the host / seat 1. Same seed means all clients see the same dealer and deal. Renchan / rotation rules are unchanged afterwards.
 - **Soft wood discard click** — every discard, including computer players' discards, plays a short soft wood click through the SFX channel (respects the game sound-effects volume). Sound is on by default and can be toggled with the 音效 button at the bottom of the help panel or `/mj sound`; `/mj sound test` previews the click.
-- **VOICEVOX Japanese call voices** — eight original voice presets announce chi (チー), pon (ポン), kan (カン), riichi (リーチ), ron (ロン) and tsumo (ツモ). Default ensemble mode gives each seat a different voice: Dealer 玄野武宏 (bright young man), South 四国めたん (clear young woman), West 雀松朱司 (calm man), North 九州そら (elegant woman). Choose one voice for every call, cycle the cast, or disable call voices while keeping the wood click. The voices are synthesized with VOICEVOX and are not official or imitation World of Warcraft race/character voices.
+- **VOICEVOX Japanese call voices with automatic race + gender casting** — eight original voice presets announce chi (チー), pon (ポン), kan (カン), riichi (リーチ), ron (ロン) and tsumo (ツモ). The default **auto** mode reads the public in-game race and sex of each seated party/raid character (`UnitRace` / `UnitSex`) and chooses a fitting preset from a 26-race style table: for example Human male → bright young man 玄野武宏, Human female → clear woman 四国めたん; Night Elf female → elegant 九州そら; Gnome male → boyish 白上虎太郎; Gnome female → high ずんだもん; Orc male → calm 雀松朱司; Blood Elf female → 九州そら. All mappings are listed in `docs/VOICES.md` in the repository. No extra network message is needed. If race/sex is unavailable (bot/offline/spectator seat, unknown future race, or a restricted secret value), it falls back to seat rotation: Dealer 玄野武宏, South 四国めたん, West 雀松朱司, North 九州そら. You can override auto with `/mj voice ensemble`, `/mj voice 1`–`8`, or `/mj voice off` (keeping the wood click). The voices are synthesized with VOICEVOX and are original style matches — not official or imitation Blizzard race/character or actor voices.
 - **Helpful UI** — draggable, position-remembering window, minimap button, rules/help panel, result screens with full yaku breakdown, and slash commands.
 
 ## Installation
 
-1. Download `RiichiTable-v1.0.8.zip` from the **Files** tab.
+1. Download `RiichiTable-v1.0.9.zip` from the **Files** tab.
 2. Extract it into your WoW client's `Interface/AddOns/` folder so that the resulting path is:
    `<World of Warcraft>/_forever_/Interface/AddOns/RiichiTable/RiichiTable.toc`
    (For a Retail 12.x client use that client's `Interface/AddOns/` folder.)
@@ -79,7 +79,7 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 | Leave a game | Red button in the top-right corner, or "离开牌桌" on result screens; a confirmation dialog protects against accidental exits. |
 | Sound on/off | `/mj sound`, `/mj sound on`, `/mj sound off`, or the 音效 button at the bottom of the help panel |
 | Preview the sound | `/mj sound test` |
-| Change call voices | Click the 语音 button at the bottom of the help panel to cycle presets; or `/mj voice 1`–`/mj voice 8`, `/mj voice ensemble`, `/mj voice off`. |
+| Change call voices | Default is automatic race + gender matching. Click the 语音 button at the bottom of the help panel to cycle modes (自动 → 轮换 → eight voices → 关); or use `/mj voice auto`, `/mj voice ensemble`, `/mj voice 1`–`8`, `/mj voice off`. |
 | Preview a call voice | `/mj voice test` |
 
 ## Slash commands
@@ -92,8 +92,9 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 - `/mj sound on` / `/mj sound off` — explicitly enable or disable sound
 - `/mj sound test` — play the sound once as a preview
 - `/mj voice` or `/mj voices` — show the current call-voice preset and list the eight numbered voices
-- `/mj voice 1` … `/mj voice 8` — use that single voice for all calls
-- `/mj voice ensemble` — seat rotation (default): Dealer 玄野武宏, South 四国めたん, West 雀松朱司, North 九州そら
+- `/mj voice auto` — default: read each seated character's public race and sex and pick an original-style voice from the 26-race table (`docs/VOICES.md`); fall back to seat rotation when unavailable
+- `/mj voice ensemble` — ignore race/sex; fixed seat rotation: Dealer 玄野武宏, South 四国めたん, West 雀松朱司, North 九州そら
+- `/mj voice 1` … `/mj voice 8` — use that single voice for all calls (override auto)
 - `/mj voice off` — turn call voices off (the wood discard click remains under `/mj sound`)
 - `/mj voice test` — preview the current voice with ロン
 
@@ -115,7 +116,12 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 
 ---
 
-## 3. Changelog for version 1.0.8
+## 3. Changelog for version 1.0.9
+
+### 1.0.9
+
+- **Automatic race + gender voice casting:** the voice mode now defaults to `auto`. The addon reads the public in-game race and sex of seated party/raid characters (`UnitRace` / `UnitSex`) and picks a fitting voice from the eight VOICEVOX presets. The table covers 26 race families with separate male/female choices in `docs/VOICES.md`; for example Human male → 玄野武宏, Human female → 四国めたん, Night Elf female → 九州そら, Gnome male → 白上虎太郎, Gnome female → ずんだもん, Orc male → 雀松朱司, Blood Elf female → 九州そら. No extra network traffic is added. Bots, spectators not in the group, offline seats, unknown future races and restricted secret values fall back safely (seat rotation or a gender-appropriate voice). This is an original style mapping, not an official Blizzard race voice or actor imitation.
+- Manual overrides remain available: `/mj voice auto`, `/mj voice ensemble`, `/mj voice 1`–`8`, `/mj voice off`, `/mj voice test`. The help-panel 语音 button cycles 自动 → 轮换 → the eight voices → 关 → 自动 and starts as 语音：自动. Voice files and required VOICEVOX credits are unchanged.
 
 ### 1.0.8
 
@@ -153,6 +159,7 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 - 第一次必须手动上传一个 zip，项目才会进入审核；之后在 GitHub 配好 `CURSEFORGE_API_TOKEN` 和 TOC 的 `X-Curse-Project-ID`，推标签即可自动上传同一个 zip。
 - 截图用 `docs/preview-*.png`，并在图片说明里写 "Simulated UI render (not an in-game screenshot)"；不要把预览说成游戏内实拍。
 - 音效木击声是 **CC BY 4.0**（zenosounds / Freesound 885316），不是公有领域：打包必须保留 `Media/Sounds/CREDITS.txt`，项目说明和 License/Notes 要署名、附许可链接，并说明只改名未改音频；不要写成 MIT。
+- 自动配音只读取客户端公开的 `UnitRace` / `UnitSex`，不新增网络同步；读不到时自动回退轮换。种族映射只是原创风格匹配，不要宣称为暴雪官方声线或演员模仿；完整 26 族表见 `docs/VOICES.md`，修改映射只需改 `Sound.RACE_VOICES`。
 - 不要直接使用 WoW 客户端原声、角色台词、游戏音乐或模仿特定 WoW 配音演员；本版语音是 VOICEVOX 合成，不是 WoW 原版，也不是暴雪官方种族配音。
 - VOICEVOX 的要求是**保留署名**：项目说明/README/在线 Credits 必须出现 `VOICEVOX:玄野武宏`、`VOICEVOX:雀松朱司`、`VOICEVOX:白上虎太郎`、`VOICEVOX:四国めたん`、`VOICEVOX:九州そら`、`VOICEVOX:中国うさぎ`、`VOICEVOX:東北ずん子`、`VOICEVOX:ずんだもん`；不署名商用在部分条款下需另行付费/申请。`Media/Sounds/VOICE_CREDITS.txt` 与 `VOICEVOX_MODEL_TERMS.txt` 必须随 zip 分发。
 - VirVox（玄野武宏、雀松朱司、白上虎太郎）与ずん子PJ（四国めたん、九州そら、中国うさぎ、東北ずん子、ずんだもん）允许商用/非商用但各有禁止用途（政治/宗教、虚假信息、侵权、名誉损害等）；本项目为免费非政治麻将插件，不要拿语音去制作政治/虚假/侵权内容。青山龍星因商业/事业主事前申请条件未纳入。

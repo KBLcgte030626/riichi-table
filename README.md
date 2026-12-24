@@ -3,7 +3,7 @@
 > 在《魔兽世界》里和同一小队 / 团队的队友围一桌，打完整的四人对局日本立直麻将（日麻）。支持 **WoW Forever 1.60.1**，也附带正式服 12.x 的 Interface 声明。
 
 [![License: MIT (code)](https://img.shields.io/badge/license-MIT%20(code)-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.8-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.0.9-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
 
 **下载：** [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) · [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) · [问题反馈](https://github.com/KBLcgte030626/riichi-table/issues)
 
@@ -30,7 +30,7 @@
 
 ### 方式二：GitHub Releases
 
-1. 到 [Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) 下载 `RiichiTable-v1.0.8.zip`。
+1. 到 [Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) 下载 `RiichiTable-v1.0.9.zip`。
 2. 解压到客户端的 `Interface/AddOns/` 目录，使最终路径为：
    `.../Interface/AddOns/RiichiTable/RiichiTable.toc`
    （Forever 客户端一般是 `World of Warcraft/_forever_/Interface/AddOns/`）
@@ -48,7 +48,7 @@
 - **联机防局外信息**：其他玩家遇到吃 / 碰 / 杠 / 荣和选择时，不显示「等待其他玩家 / 等待电脑 / 鸣牌中 / 响应中」，其他人也看不到鸣牌倒计时。联机对局中每次打出牌后先随机等待 1–3 秒再揭晓结果，单看弃牌后的停顿无法判断是否有人可鸣牌；思考钟从揭晓时才开始。（单机练习不加这 1–3 秒等待。）
 - **随机首任庄家**：每场新牌局由种子在四席中随机产生首任庄家，不再固定房主 / 一号位；之后仍按连庄 / 轮庄规则。
 - **轻木出牌音效**：每次有人打出牌（包括电脑牌友）会播放一声轻木点击声，走客户端音效音量；可在「玩法」底部按钮或 `/mj sound` 开关。
-- **VOICEVOX 日语鸣牌语音**：吃 / 碰 / 杠 / 立直 / 荣和 / 自摸分别播放 **チー / ポン / カン / リーチ / ロン / ツモ** 的日语喊声；内置 8 种声线（爽朗青年、沉稳青年、少年、凛然女声、优雅女声、幽玄少女、温柔女声、元气童声）。默认按座位轮换：东家玄野、南家めたん、西家朱司、北家そら；也可固定一种或关闭语音。语音是 VOICEVOX 原创合成，**不是暴雪官方配音，也不含任何 WoW 原版语音**。
+- **VOICEVOX 日语鸣牌语音**：吃 / 碰 / 杠 / 立直 / 荣和 / 自摸分别播放 **チー / ポン / カン / リーチ / ロン / ツモ** 的日语喊声；内置 8 种声线（爽朗青年、沉稳青年、少年、凛然女声、优雅女声、幽玄少女、温柔女声、元气童声）。**默认「自动」**：读取每个入座角色的 WoW 种族与性别（`UnitRace` / `UnitSex`，只读队伍 / 团队公开信息）来匹配声线，26 个种族的男 / 女映射见 [docs/VOICES.md](docs/VOICES.md)。读不到时（电脑牌友、观察者不在队伍、离线、未知新种族或受限秘密值）回退到按座位轮换：东家玄野、南家めたん、西家朱司、北家そら；也可 `/mj voice ensemble`、`/mj voice 1～8` 或 `/mj voice off` 覆盖。语音是 VOICEVOX 原创合成，**不是暴雪官方配音，也不含任何 WoW 原版语音**。
 - **随时退出**：右上角红钮或结算页「离开牌桌」都会先弹出确认框；联机房主退出会解散，普通玩家退出后座位由电脑托管。
 
 ## 快捷操作
@@ -60,7 +60,7 @@
 | 重置窗口位置 | `/mj reset` |
 | 离开房间 | `/mj leave` |
 | 打牌音效 | `/mj sound` 开关；`/mj sound on` / `/mj sound off`；`/mj sound test` 试听；也可点「玩法」底部的「音效」按钮 |
-| 鸣牌语音 | 默认按座位轮换；点「玩法」底部「语音」按钮循环，或 `/mj voice` 查看、`/mj voice 1～8` 固定声线、`/mj voice ensemble` 轮换、`/mj voice off` 关闭、`/mj voice test` 试听 |
+| 鸣牌语音 | 默认「自动」按角色种族与性别匹配；点「玩法」底部「语音」按钮循环（自动 → 轮换 → 8 声线 → 关），或 `/mj voice` 查看、`/mj voice auto` 自动、`/mj voice ensemble` 按座位轮换、`/mj voice 1～8` 固定声线、`/mj voice off` 关闭、`/mj voice test` 试听 |
 | 出牌 | 轮到你时点击手牌。立直时点击发光的牌；右键任意手牌可取消立直模式 |
 | 鸣牌 / 自摸 / 杠 | 点击手牌上方操作台里的大按钮或整张牌型组合卡 |
 | 离开当前牌局 | 右上角红钮或结算页「离开牌桌」，再确认 |
@@ -100,11 +100,11 @@ GitHub Actions 会在 push / PR 时运行完整测试，并在推送 `v*` 标签
 - **字体**：RiichiSans 来自 Noto Sans SC（Google / Adobe），按 SIL Open Font License 1.1 修改并改名；许可全文随附 `OFL-NotoSansSC.txt`。
 - **其他界面美术**：代码绘制，原创。
 - **音效**：`UI Click Soft Wood V04` by [zenosounds](https://freesound.org/people/zenosounds/sounds/885316/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用；仅改名打包，署名与许可链接随附于 `Media/Sounds/CREDITS.txt`，不在 MIT 许可内。
-- **鸣牌语音**：用 [VOICEVOX](https://voicevox.hiroshiba.jp/) CORE 0.17.1 与官方语音模型合成（软件/模型本身不随包分发）。声线：玄野武宏、雀松朱司、白上虎太郎、四国めたん、九州そら、中国うさぎ、東北ずん子、ずんだもん。按要求署名 **`VOICEVOX:角色名`**；完整署名、许可链接与条件见 `Media/Sounds/VOICE_CREDITS.txt` 和 `Media/Sounds/VOICEVOX_MODEL_TERMS.txt`，不在 MIT 许可内。
+- **鸣牌语音**：用 [VOICEVOX](https://voicevox.hiroshiba.jp/) CORE 0.17.1 与官方语音模型合成（软件/模型本身不随包分发）。声线：玄野武宏、雀松朱司、白上虎太郎、四国めたん、九州そら、中国うさぎ、東北ずん子、ずんだもん。按要求署名 **`VOICEVOX:角色名`**；完整署名、许可链接与条件见 `Media/Sounds/VOICE_CREDITS.txt` 和 `Media/Sounds/VOICEVOX_MODEL_TERMS.txt`，不在 MIT 许可内。按种族 / 性别自动选声线见 [docs/VOICES.md](docs/VOICES.md)，只是原创风格匹配，不是暴雪官方配音。
 - 本插件为粉丝作品，与 Blizzard Entertainment 无隶属或背书关系；World of Warcraft 为 Blizzard Entertainment 的商标。
 
 ---
 
 ## English quick start
 
-**Riichi Table** is a full four-player Japanese riichi mahjong addon for World of Warcraft (WoW Forever 1.60.1; TOC also lists Retail 12.x interfaces). Download the zip from [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) or [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest), extract it so that `Interface/AddOns/RiichiTable/RiichiTable.toc` exists, enable the addon, and type `/mj`. Code is MIT; tile/table art is provided by the project owner and is not MIT (see [NOTICE.md](NOTICE.md)); fonts are OFL 1.1. The discard click sound is "UI Click Soft Wood V04" by zenosounds under CC BY 4.0 (attribution in `Media/Sounds/CREDITS.txt`). Japanese call voices (chi/pon/kan/riichi/ron/tsumo) are synthesized with VOICEVOX; required credits for 玄野武宏, 雀松朱司, 白上虎太郎, 四国めたん, 九州そら, 中国うさぎ, 東北ずん子 and ずんだもん, plus terms links, are in `Media/Sounds/VOICE_CREDITS.txt` and `Media/Sounds/VOICEVOX_MODEL_TERMS.txt`. Use `/mj sound` and `/mj voice` (or the help-panel footer buttons) to toggle sounds/voices; `/mj voice test` previews a call. Preview images are offline simulated UI renders, not in-game screenshots. Full English description and changelog are in [docs/CURSEFORGE.md](docs/CURSEFORGE.md).
+**Riichi Table** is a full four-player Japanese riichi mahjong addon for World of Warcraft (WoW Forever 1.60.1; TOC also lists Retail 12.x interfaces). Download the zip from [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) or [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest), extract it so that `Interface/AddOns/RiichiTable/RiichiTable.toc` exists, enable the addon, and type `/mj`. Code is MIT; tile/table art is provided by the project owner and is not MIT (see [NOTICE.md](NOTICE.md)); fonts are OFL 1.1. The discard click sound is "UI Click Soft Wood V04" by zenosounds under CC BY 4.0 (attribution in `Media/Sounds/CREDITS.txt`). Japanese call voices (chi/pon/kan/riichi/ron/tsumo) are synthesized with VOICEVOX; required credits for 玄野武宏, 雀松朱司, 白上虎太郎, 四国めたん, 九州そら, 中国うさぎ, 東北ずん子 and ずんだもん, plus terms links, are in `Media/Sounds/VOICE_CREDITS.txt` and `Media/Sounds/VOICEVOX_MODEL_TERMS.txt`. Use `/mj sound` and `/mj voice` (or the help-panel footer buttons) to toggle sounds/voices; `/mj voice test` previews a call. In the default `/mj voice auto` mode the addon reads each seated character's public race and sex (UnitRace/UnitSex for party or raid members) to select a fitting voice from the 26-race style table in `docs/VOICES.md`; it falls back to seat rotation when that info is unavailable. Manual `/mj voice ensemble`, `/mj voice 1`–`8` and `/mj voice off` override it. This is original VOICEVOX style matching, not an official Blizzard race voice. Preview images are offline simulated UI renders, not in-game screenshots. Full English description and changelog are in [docs/CURSEFORGE.md](docs/CURSEFORGE.md).

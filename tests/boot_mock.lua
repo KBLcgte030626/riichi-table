@@ -37,6 +37,17 @@ UnitFullName = function(unit)
   return nil
 end
 UnitName = function(unit) local n, r = UnitFullName(unit); return n, r end
+UnitRace = function(unit)
+  if unit == "player" then return "人类", "Human", 1 end
+  if unit == "party1" then return "暗夜精灵", "NightElf", 4 end
+  if unit == "party2" then return "侏儒", "Gnome", 7 end
+  return nil
+end
+UnitSex = function(unit)
+  if unit == "player" then return 2 end
+  if unit == "party1" or unit == "party2" then return 3 end
+  return 1
+end
 GetRealmName = function() return "测试服" end
 GetNormalizedRealmName = nil
 -- WoW Forever (无限服) reports a 1.60.x version and interface 16001 while running the 12.1.x engine.
@@ -201,7 +212,7 @@ SlashCmdList.RIICHITABLE("sound on")
 check(App.sound:IsEnabled() == true and App.db.sound == true, "/mj sound on restores sound")
 
 -- VOICEVOX call voices: preset selection, slash commands, help button, preview
-check(App.sound:GetVoiceSetting() == "ensemble" and App.helpVoiceBtn ~= nil and App.helpVoiceBtn.label:GetText() == "语音：轮换", "voice ensemble is default and shown in help")
+check(App.sound:GetVoiceSetting() == "auto" and App.helpVoiceBtn ~= nil and App.helpVoiceBtn.label:GetText() == "语音：自动", "voice auto-by-race/sex is default and shown in help")
 SlashCmdList.RIICHITABLE("voice 4")
 check(App.sound:GetVoiceSetting() == "metan" and App.db.voice == "metan" and App.helpVoiceBtn.label:GetText() == "语音：めたん", "/mj voice 4 selects metan and updates help button")
 local beforeVoiceTest = #soundPlayed
@@ -222,6 +233,30 @@ App.helpVoiceBtn.scripts.OnClick(App.helpVoiceBtn, "LeftButton")
 check(App.sound:GetVoiceSetting() == "kurono" and App.helpVoiceBtn.label:GetText() == "语音：玄野", "help voice button cycles to first voice")
 SlashCmdList.RIICHITABLE("voice 8")
 check(App.sound:GetVoiceSetting() == "zundamon" and App.helpVoiceBtn.label:GetText() == "语音：ずんだもん", "/mj voice 8 selects zundamon")
+SlashCmdList.RIICHITABLE("voice ensemble")
+SlashCmdList.RIICHITABLE("voice auto")
+check(App.sound:GetVoiceSetting() == "auto" and App.db.voice == "auto" and App.helpVoiceBtn.label:GetText() == "语音：自动", "/mj voice auto restores automatic race/sex casting")
+-- The boot flow leaves the session in a display-only spectator fixture; use a
+-- minimal live-game seat fixture here so GetSeatProfile can resolve group units.
+local oldGame = App.session.game
+App.session.game = { seats = { "测试者", "队友甲", "队友乙", "__bot_qinglan" } }
+local seat1Profile = App:GetSeatProfile(1)
+check(seat1Profile ~= nil and seat1Profile.english == "Human" and seat1Profile.id == 1 and seat1Profile.sex == 2, "App reads mocked UnitRace/UnitSex for player seat", seat1Profile and seat1Profile.english)
+local gameSeats = App.session.game.seats
+local beforeAutoPlay = #soundPlayed
+check(App.sound:OnCue({ cue = "chi", seat = 2 }) == true and soundPlayed[#soundPlayed].path == "Interface\\AddOns\\RiichiTable\\Media\\Sounds\\Voices\\sora_chi.ogg", "auto casting uses Night Elf female voice for seat 2", soundPlayed[#soundPlayed] and soundPlayed[#soundPlayed].path)
+check(App.sound:OnCue({ cue = "pon", seat = 3 }) == true and soundPlayed[#soundPlayed].path == "Interface\\AddOns\\RiichiTable\\Media\\Sounds\\Voices\\zundamon_pon.ogg", "auto casting uses Gnome female voice for seat 3", soundPlayed[#soundPlayed] and soundPlayed[#soundPlayed].path)
+local beforeAutoTest = #soundPlayed
+SlashCmdList.RIICHITABLE("voice test")
+check(#soundPlayed == beforeAutoTest + 1 and soundPlayed[#soundPlayed].path == "Interface\\AddOns\\RiichiTable\\Media\\Sounds\\Voices\\sora_ron.ogg", "auto voice test previews the current seat's race/sex voice", soundPlayed[#soundPlayed] and soundPlayed[#soundPlayed].path)
+SlashCmdList.RIICHITABLE("voice ensemble")
+check(App.sound:OnCue({ cue = "chi", seat = 2 }) == true and soundPlayed[#soundPlayed].path == "Interface\\AddOns\\RiichiTable\\Media\\Sounds\\Voices\\metan_chi.ogg", "manual ensemble overrides automatic race/sex casting", soundPlayed[#soundPlayed] and soundPlayed[#soundPlayed].path)
+SlashCmdList.RIICHITABLE("voice auto")
+gameSeats[2] = "__bot_qinglan"
+check(App:GetSeatProfile(2) == nil, "bot seat has no UnitRace/UnitSex profile")
+check(App.sound:OnCue({ cue = "chi", seat = 2 }) == true and soundPlayed[#soundPlayed].path == "Interface\\AddOns\\RiichiTable\\Media\\Sounds\\Voices\\metan_chi.ogg", "auto falls back to ensemble for bot/unknown seat")
+gameSeats[2] = "队友甲"
+App.session.game = oldGame
 SlashCmdList.RIICHITABLE("voice ensemble")
 
 print(string.format("BOOT MOCK: %d passed, %d failed; sent=%d", passed, failed, #sent))

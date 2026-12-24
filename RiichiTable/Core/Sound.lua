@@ -28,15 +28,144 @@ Sound.VOICES = {
   zunko = { index = 7, name = "東北ずん子", role = "温柔女声", label = "ずん子", credit = "VOICEVOX:東北ずん子" },
   zundamon = { index = 8, name = "ずんだもん", role = "元气童声", label = "ずんだもん", credit = "VOICEVOX:ずんだもん" },
 }
--- Default "ensemble": four different voices around the table by seat. Every
--- client knows the seat number, so no extra network field is needed.
+-- Manual fallback "ensemble": four different voices around the table by seat.
+-- Every client knows the seat number, so no extra network field is needed.
 Sound.ENSEMBLE = { [1] = "kurono", [2] = "metan", [3] = "akashi", [4] = "sora" }
 
+-- Default "auto": pick a voice from the seat owner's WoW race + sex. This uses
+-- only client-side public unit information (UnitRace / UnitSex); there is no
+-- extra network field. If a unit/race/sex cannot be read (spectator not in the
+-- group, pet/bot seat, unknown future race, restricted secret value), auto mode
+-- falls back to the deterministic ensemble above.
+-- The rows are an original style match, NOT Blizzard's official race voices.
+Sound.RACE_VOICES = {
+  human = { male = "kurono", female = "metan" },          -- Human 人类
+  orc = { male = "akashi", female = "metan" },            -- Orc 兽人
+  dwarf = { male = "kurono", female = "zunko" },          -- Dwarf 矮人
+  nightelf = { male = "akashi", female = "sora" },       -- Night Elf 暗夜精灵
+  scourge = { male = "akashi", female = "usagi" },       -- Undead 亡灵
+  tauren = { male = "akashi", female = "zunko" },        -- Tauren 牛头人
+  gnome = { male = "kotarou", female = "zundamon" },     -- Gnome 侏儒
+  troll = { male = "kurono", female = "metan" },         -- Troll 巨魔
+  goblin = { male = "kotarou", female = "zundamon" },    -- Goblin 地精
+  bloodelf = { male = "kurono", female = "sora" },       -- Blood Elf 血精灵
+  draenei = { male = "akashi", female = "zunko" },       -- Draenei 德莱尼
+  worgen = { male = "akashi", female = "metan" },        -- Worgen 狼人
+  pandaren = { male = "kurono", female = "zunko" },      -- Pandaren 熊猫人
+  nightborne = { male = "akashi", female = "sora" },    -- Nightborne 夜之子
+  highmountain = { male = "akashi", female = "zunko" },  -- Highmountain Tauren 至高岭牛头人
+  voidelf = { male = "akashi", female = "usagi" },       -- Void Elf 虚空精灵
+  lightforged = { male = "kurono", female = "metan" },   -- Lightforged Draenei 光铸德莱尼
+  zandalari = { male = "akashi", female = "sora" },      -- Zandalari Troll 赞达拉巨魔
+  kultiran = { male = "kurono", female = "metan" },      -- Kul Tiran 库尔提拉斯人
+  vulpera = { male = "kotarou", female = "zundamon" },   -- Vulpera 狐人
+  maghar = { male = "akashi", female = "metan" },       -- Mag'har Orc 玛格汉兽人
+  darkiron = { male = "kurono", female = "metan" },      -- Dark Iron Dwarf 黑铁矮人
+  mechagnome = { male = "kotarou", female = "zundamon" },-- Mechagnome 机械侏儒
+  dracthyr = { male = "kurono", female = "usagi" },      -- Dracthyr 龙希尔
+  earthen = { male = "akashi", female = "zunko" },       -- Earthen 土灵
+  harronir = { male = "akashi", female = "usagi" },      -- Harronir/Haranir 哈籁尼尔
+}
+
+-- English raceFile / alternate spellings / zhCN localized race names. Keys are
+-- normalized with NormalizeRaceToken (lowercase, no whitespace or punctuation).
+Sound.RACE_ALIASES = {
+  human = "human", ["人类"] = "human",
+  orc = "orc", ["兽人"] = "orc",
+  dwarf = "dwarf", ["矮人"] = "dwarf",
+  nightelf = "nightelf", ["暗夜精灵"] = "nightelf",
+  scourge = "scourge", undead = "scourge", forsaken = "scourge", ["亡灵"] = "scourge", ["被遗忘者"] = "scourge",
+  tauren = "tauren", ["牛头人"] = "tauren",
+  gnome = "gnome", ["侏儒"] = "gnome",
+  troll = "troll", ["巨魔"] = "troll",
+  goblin = "goblin", ["地精"] = "goblin",
+  bloodelf = "bloodelf", ["血精灵"] = "bloodelf",
+  draenei = "draenei", ["德莱尼"] = "draenei",
+  worgen = "worgen", ["狼人"] = "worgen",
+  pandaren = "pandaren", ["熊猫人"] = "pandaren",
+  nightborne = "nightborne", ["夜之子"] = "nightborne",
+  highmountaintauren = "highmountain", highmountain = "highmountain", ["至高岭牛头人"] = "highmountain",
+  voidelf = "voidelf", ["虚空精灵"] = "voidelf",
+  lightforgeddraenei = "lightforged", lightforged = "lightforged", ["光铸德莱尼"] = "lightforged",
+  zandalaritroll = "zandalari", zandalari = "zandalari", ["赞达拉巨魔"] = "zandalari",
+  kultiran = "kultiran", kultiranhuman = "kultiran", ["库尔提拉斯人"] = "kultiran",
+  vulpera = "vulpera", ["狐人"] = "vulpera",
+  magharorc = "maghar", maghar = "maghar", ["玛格汉兽人"] = "maghar",
+  darkirondwarf = "darkiron", darkiron = "darkiron", ["黑铁矮人"] = "darkiron",
+  mechagnome = "mechagnome", mechagnom = "mechagnome", ["机械侏儒"] = "mechagnome",
+  dracthyr = "dracthyr", ["龙希尔"] = "dracthyr",
+  earthen = "earthen", ["土灵"] = "earthen",
+  harronir = "harronir", haranir = "harronir", ["哈籁尼尔"] = "harronir", ["哈拉尼尔"] = "harronir",
+}
+
+-- numeric fallback when a client returns no raceFile/localized name (base races are stable).
+Sound.RACE_IDS = {
+  [1] = "human", [2] = "orc", [3] = "dwarf", [4] = "nightelf", [5] = "scourge", [6] = "tauren",
+  [7] = "gnome", [8] = "troll", [9] = "goblin", [10] = "bloodelf", [11] = "draenei", [22] = "worgen",
+  [24] = "pandaren", [25] = "pandaren", [26] = "pandaren", [31] = "zandalari", [32] = "kultiran",
+  [34] = "darkiron", [52] = "dracthyr", [70] = "dracthyr", [84] = "earthen", [85] = "earthen",
+  [86] = "harronir", [87] = "harronir",
+}
+
+function Sound.NormalizeRaceToken(raw)
+  if raw == nil then return nil end
+  local s = string.lower(tostring(raw)):gsub("[%s%p]", "")
+  if s == "" then return nil end
+  return s
+end
+
+-- Accept either a canonical key or a profile table from App:GetSeatProfile
+-- ({ english=..., localized=..., id=..., sex=... }, or similar test tables).
+function Sound.RaceKey(profile)
+  if type(profile) == "string" then
+    local n = Sound.NormalizeRaceToken(profile)
+    return n and Sound.RACE_ALIASES[n] or nil
+  end
+  if type(profile) ~= "table" then return nil end
+  for _, field in ipairs({ "english", "race", "localized", "name" }) do
+    local raw = profile[field]
+    if type(raw) == "string" then
+      local n = Sound.NormalizeRaceToken(raw)
+      local key = n and Sound.RACE_ALIASES[n] or nil
+      if key then return key end
+    end
+  end
+  local id = tonumber(profile.id or profile.raceID or profile.raceId)
+  return id and Sound.RACE_IDS[id] or nil
+end
+
+function Sound.NormalizeSex(sex)
+  if type(sex) == "string" then sex = string.lower(sex) end
+  if sex == 3 or sex == "3" or sex == "female" or sex == "f" or sex == "女" then return "female" end
+  if sex == 2 or sex == "2" or sex == "male" or sex == "m" or sex == "男" then return "male" end
+  return nil
+end
+
+-- Resolve a race + sex profile to a built-in voice key. Unknown future races
+-- still get a gender-appropriate voice; unknown sex falls back to the row's male
+-- voice; unknown race+sex returns nil so the caller can use ensemble rotation.
+function Sound.VoiceForProfile(profile, seat)
+  if type(profile) ~= "table" then return nil end
+  local sex = Sound.NormalizeSex(profile.sex)
+  local s = tonumber(seat) or 1
+  local raceKey = Sound.RaceKey(profile)
+  local row = raceKey and Sound.RACE_VOICES[raceKey] or nil
+  if row then
+    if sex == "female" then return row.female or row.male end
+    if sex == "male" then return row.male or row.female end
+    return row.male or row.female
+  end
+  if sex == "male" then return ({ "kurono", "akashi" })[((math.floor(s) - 1) % 2) + 1] end
+  if sex == "female" then return ({ "metan", "sora", "usagi", "zunko" })[((math.floor(s) - 1) % 4) + 1] end
+  return nil
+end
+
 function Sound.NormalizeVoice(value)
-  if value == nil or value == "" then return "ensemble" end
+  if value == nil or value == "" then return "auto" end
   if type(value) == "number" then value = tostring(value) end
   value = string.lower(tostring(value))
-  if value == "ensemble" or value == "auto" or value == "on" then return "ensemble" end
+  if value == "auto" or value == "race" or value == "gender" or value == "on" then return "auto" end
+  if value == "ensemble" or value == "seat" then return "ensemble" end
   if value == "off" or value == "none" or value == "0" then return "off" end
   local n = tonumber(value)
   if n and Sound.VOICE_ORDER[n] then return Sound.VOICE_ORDER[n] end
@@ -45,14 +174,16 @@ function Sound.NormalizeVoice(value)
 end
 
 function Sound.VoiceLabel(value)
-  value = Sound.NormalizeVoice(value) or "ensemble"
+  value = Sound.NormalizeVoice(value) or "auto"
+  if value == "auto" then return "自动" end
   if value == "ensemble" then return "轮换" end
   if value == "off" then return "关" end
   return (Sound.VOICES[value] and Sound.VOICES[value].label) or "轮换"
 end
 
 function Sound.VoiceDisplay(value)
-  value = Sound.NormalizeVoice(value) or "ensemble"
+  value = Sound.NormalizeVoice(value) or "auto"
+  if value == "auto" then return "自动（按角色种族与性别；读不到时按座位轮换）" end
   if value == "ensemble" then return "轮换（东家玄野 / 南家めたん / 西家朱司 / 北家そら）" end
   if value == "off" then return "关闭（保留木击牌声）" end
   local v = Sound.VOICES[value]
@@ -69,7 +200,7 @@ function Sound.new(env)
   self.enabled = env.enabled
   if self.enabled == nil then self.enabled = not (self.db and self.db.sound == false) end
   self.enabled = self.enabled and true or false
-  self.voice = Sound.NormalizeVoice(env.voice or (self.db and self.db.voice)) or "ensemble"
+  self.voice = Sound.NormalizeVoice(env.voice or (self.db and self.db.voice)) or "auto"
   return self
 end
 
@@ -110,7 +241,7 @@ function Sound:SetVoiceSetting(value)
 end
 
 function Sound:CycleVoiceSetting()
-  local seq = { "ensemble" }
+  local seq = { "auto", "ensemble" }
   for i = 1, #Sound.VOICE_ORDER do seq[#seq + 1] = Sound.VOICE_ORDER[i] end
   seq[#seq + 1] = "off"
   local at = 1
@@ -120,6 +251,19 @@ end
 
 function Sound:VoiceForSeat(seat)
   if self.voice == "off" then return nil end
+  if self.voice == "auto" then
+    local profile
+    if type(self.env.profile) == "function" then
+      local ok, p = pcall(self.env.profile, seat, self)
+      if ok and type(p) == "table" then profile = p end
+    end
+    if profile then
+      local key = Sound.VoiceForProfile(profile, seat)
+      if key then return key end
+    end
+    local s = ((math.floor(tonumber(seat) or 1) - 1) % 4) + 1
+    return Sound.ENSEMBLE[s] or Sound.ENSEMBLE[1]
+  end
   if self.voice == "ensemble" then
     local s = tonumber(seat) or 1
     s = ((math.floor(s) - 1) % 4) + 1

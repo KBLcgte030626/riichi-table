@@ -70,3 +70,11 @@ Six short Japanese calls per voice: チー (chi), ポン (pon), カン (kan),
 リーチ (riichi), ロン (ron), ツモ (tsumo). These are original synthesized
 game exclamations, not copied from any existing game, anime, actor or voice
 actor performance. The addon is free and non-political.
+
+Casting note (1.0.9+): in the default "auto" voice mode the addon reads the public
+in-game race and sex of the seated character (UnitRace / UnitSex for party or raid
+members) and chooses one of the eight voices above. This is an original style
+choice, not a Blizzard official voice mapping and not an imitation of any voice
+actor or WoW character; no WoW audio is used. If race/sex is unavailable (bot,
+offline/spectator seat, restricted secret value), it falls back to seat rotation.
+The generated audio and all credit/terms requirements above are unchanged.
