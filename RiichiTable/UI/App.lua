@@ -693,6 +693,7 @@ function App:HideWindow()
   if self.yaku then self.yaku:Hide() end
   self.exitShown = false
   if self.exitFrame then self.exitFrame:Hide() end
+  if self.table then self.table.hoverType = nil end
   self.root:StopMovingOrSizing()
   self.root:Hide()
 end

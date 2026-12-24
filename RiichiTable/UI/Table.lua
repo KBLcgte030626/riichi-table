@@ -26,6 +26,34 @@ local COMPACT_BUTTON_H = 56
 
 local MELD_LABEL = { chi = "吃", pon = "碰", ankan = "暗杠", minkan = "明杠", kakan = "加杠" }
 
+-- Own-hand hover assistance: hovering one of your hand tiles tints every river
+-- and exposed-meld copy of that tile type grey (desaturated + dimmed), and the
+-- adjacent ranks within the same suit pale yellow. Neighbours wrap 1<->9 inside
+-- each number suit (e.g. hovering 1m marks 1m grey and 9m + 2m pale yellow, per
+-- the requested table convention). Honour tiles have no adjacent-rank group.
+local HOVER_MATCH_TINT = { 0.66, 0.66, 0.66, 1 }
+local HOVER_NEAR_TINT = { 1.00, 0.94, 0.62, 1 }
+local function hoverClass(tileType, hoverType)
+  if not hoverType or not tileType then return nil end
+  if tileType == hoverType then return "match" end
+  if tileType <= 27 and hoverType <= 27 then
+    local suitT = math.floor((tileType - 1) / 9)
+    local suitH = math.floor((hoverType - 1) / 9)
+    if suitT == suitH then
+      local rankT = (tileType - 1) % 9 + 1
+      local rankH = (hoverType - 1) % 9 + 1
+      if rankT == (rankH % 9) + 1 or rankT == ((rankH - 2) % 9) + 1 then return "adjacent" end
+    end
+  end
+  return nil
+end
+local function hoverOpts(tileType, hoverType)
+  local rel = hoverClass(tileType, hoverType)
+  if rel == "match" then return { dim = true, tint = HOVER_MATCH_TINT } end
+  if rel == "adjacent" then return { tint = HOVER_NEAR_TINT } end
+  return {}
+end
+
 -- Dora corner marks: every tile that counts as a dora (dora type from the visible
 -- indicators, or any red five / 赤宝牌) gets the gold 宝 badge. Ura-dora types are
 -- added by the result screen.
@@ -494,9 +522,10 @@ function Table:DrawMiniTiles(st, seat, startX, startY, cols, mw, mh, stepX, step
       local lines = { "副露 · " .. (MELD_LABEL[m.kind] or "鸣牌") }
       local dtip = doraTip(isTypeDora, isAka)
       if dtip then lines[#lines + 1] = dtip end
+      local hopt = hoverOpts(Hand.typeOf(id), self.hoverType)
       pool:Add({
         cell = Theme.CellForTile(id, aka, false), x = startX + c * stepX, y = startY + r * stepY, w = mw, h = mh,
-        dora = badge,
+        dora = badge, dim = hopt.dim, tint = hopt.tint,
         tipTitle = Hand.tileName(id, aka), tipLines = lines,
       })
       c = c + 1
@@ -513,6 +542,18 @@ function Table:Refresh()
   local base = mySeat or 1
   local posSeat = { bottom = base, right = relSeat(base, 1), top = relSeat(base, 2), left = relSeat(base, 3) }
   self.seatByPos = posSeat
+  -- Validate a retained hover target against our current concealed hand; clear
+  -- stale highlights when the tile was discarded, the hand ended or we left.
+  local hoverType = self.hoverType
+  if hoverType then
+    local present = false
+    if mySeat and st.hands and st.hands[mySeat] then
+      for _, id in ipairs(st.hands[mySeat]) do
+        if Hand.typeOf(id) == hoverType then present = true; break end
+      end
+    end
+    if not present then self.hoverType = nil; hoverType = nil end
+  end
   local aka = st.rules.aka
   local doraTypes = buildDoraTypes(st.doraIndicators)
   local pool = self.pool
@@ -602,17 +643,21 @@ function Table:Refresh()
       local lines = { e.riichi and "立直宣言牌" or "牌河弃牌" }
       local dtip = doraTip(isTypeDora, isAka)
       if dtip then lines[#lines + 1] = dtip end
+      local hopt = hoverOpts(Hand.typeOf(e.tile), hoverType)
       pool:Add({
         cell = Theme.CellForTile(e.tile, aka, false), x = x, y = y, w = w, h = h, riverRot = rot, mark = e.riichi or false,
-        dora = badge,
+        dora = badge, dim = hopt.dim, tint = hopt.tint,
         tipTitle = Hand.tileName(e.tile, aka),
         tipLines = lines,
       })
       col = col + 1
     end
   end
-  drawRiver(posSeat.top, { kind = "h", x0 = 405, y0 = 142, dy = 40, max = 28 })
-  drawRiver(posSeat.bottom, { kind = "h", x0 = 405, y0 = 520, dy = -40, max = 28 })
+  -- Horizontal rivers also start against the table centre and extend outward
+  -- toward each player: top's first row is its lowest row (y230, growing upward),
+  -- bottom's first row is its highest row (y440, growing downward).
+  drawRiver(posSeat.top, { kind = "h", x0 = 405, y0 = 230, dy = -40, max = 28 })
+  drawRiver(posSeat.bottom, { kind = "h", x0 = 405, y0 = 440, dy = 40, max = 28 })
   -- Sideways neighbours: inner column starts at x305 (left) / x682 (right), 37x28
   -- landscape tiles with 40px column pitch and 31px row pitch. With up to four
   -- columns (24 discards) left fits x185..342 and right x682..839, clear of the
@@ -676,9 +721,10 @@ function Table:Refresh()
         local lines = { "副露 · " .. (MELD_LABEL[m.kind] or "鸣牌") }
         local dtip = doraTip(isTypeDora, isAka)
         if dtip then lines[#lines + 1] = dtip end
+        local hopt = hoverOpts(Hand.typeOf(id), hoverType)
         pool:Add({
           cell = Theme.CellForTile(id, aka, false), x = cursor, y = meldY, w = MELD_W, h = MELD_H,
-          dora = badge,
+          dora = badge, dim = hopt.dim, tint = hopt.tint,
           tipTitle = Hand.tileName(id, aka), tipLines = lines,
         })
         cursor = cursor + MELD_STEP
@@ -723,6 +769,17 @@ function Table:Refresh()
       if self.riichiMode then
         onRight = function() self.riichiMode = false; self:Refresh() end
       end
+      local hoverT = Hand.typeOf(id)
+      local onEnter = function()
+        if self.hoverType == hoverT then return end
+        self.hoverType = hoverT
+        self:Refresh()
+      end
+      local onLeave = function()
+        if self.hoverType ~= hoverT then return end
+        self.hoverType = nil
+        self:Refresh()
+      end
       pool:Add({
         cell = Theme.CellForTile(id, aka, false), x = x, y = handY, w = HAND_W, h = HAND_H,
         dora = badge,
@@ -731,6 +788,7 @@ function Table:Refresh()
         alpha = (self.riichiMode and not canRiichi) and 0.55 or 1,
         tipTitle = Hand.tileName(id, aka), tipLines = lines,
         onClick = onClick, onRightClick = onRight,
+        onEnter = onEnter, onLeave = onLeave,
         meta = action, tileId = id,
       })
     end

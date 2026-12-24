@@ -129,6 +129,20 @@ do
   end
   eq(#left, 11, "left neighbour river has 11 tiles"); eq(#right, 11, "right neighbour river has 11 tiles")
   eq(#top, 11, "top river remains a horizontal 7-per-row layout"); eq(#bottom, 11, "bottom river remains a horizontal 7-per-row layout")
+  local function countAtY(list, y)
+    local n = 0
+    for _, r in ipairs(list) do if r.y == y then n = n + 1 end end
+    return n
+  end
+  -- Horizontal rivers also start against the table centre and grow outward:
+  -- top's first row is the lower row y230 (seven tiles), second row y190 (four);
+  -- bottom's first row is the upper row y440 (seven), second row y480 (four).
+  eq(countAtY(top, 230), 7, "top river fills the center-side row y230 first with seven tiles")
+  eq(countAtY(top, 190), 4, "top river second row y190 extends outward toward the top player")
+  eq(countAtY(bottom, 440), 7, "bottom river fills the center-side row y440 first with seven tiles")
+  eq(countAtY(bottom, 480), 4, "bottom river second row y480 extends outward toward the bottom player")
+  eq(countAtY(top, 142), 0, "top river no longer starts in the old outer row y142")
+  eq(countAtY(bottom, 520), 0, "bottom river no longer starts in the old outer row y520")
 
   -- Side rivers use the derived landscape tiles_river.tga atlas rotated 90 degrees:
   -- left neighbour = clockwise bank (u < 0.5), right neighbour = counter-clockwise
