@@ -105,7 +105,7 @@ git push origin v1.0.6
 3. 调用 `BigWigsMods/packager@v2.7.0`（已锁定到提交 SHA）：
    - 按 `.pkgmeta` 构建 `RiichiTable-v1.0.6.zip`（顶层文件夹 `RiichiTable/`，内含 `RiichiTable.toc`、Lua、Media、`LICENSE`、`NOTICE.md`、自动生成的 `CHANGELOG.md`）；
    - 用内置 `GITHUB_TOKEN` 创建 GitHub **Release**（标签 v1.0.6）并附带 zip；
-   - 若 TOC 中有 `## X-Curse-Project-ID` **且** GitHub 配了 `CF_API_TOKEN`，还会把同一个 zip 上传到 CurseForge。
+   - 若 TOC 中有 `## X-Curse-Project-ID` **且** GitHub 配了 `CURSEFORGE_API_TOKEN`，还会把同一个 zip 上传到 CurseForge。
 
 未配 CurseForge 也可以先做这一步：packager 检测不到 CurseForge 配置时只发布 GitHub Release。
 
@@ -159,17 +159,17 @@ git push origin v1.0.6
 
 1. 生成 API token：<https://authors.curseforge.com/#/settings/api-tokens>（作者后台 **API Tokens** → 新建，如命名 `GitHub Actions`）。token 只显示一次。
 2. 在 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret**：
-   - Name：`CF_API_TOKEN`
+   - Name：`CURSEFORGE_API_TOKEN`
    - Secret：粘贴刚生成的 token。**不要写进任何仓库文件 / 聊天 / 截图。**
 3. 在 `RiichiTable/RiichiTable.toc` 的 `## Version: 1.0.6` 附近加一行（数字换成你的 Project ID）：
    ```toc
    ## X-Curse-Project-ID: 1234567
    ```
    提交并 push 到 main（不影响游戏内功能）。
-4. 以后发布：改版本号与更新日志 → 提交 push → 打新的带注释标签并 push。workflow 会自动跑测试、生成同一个 zip、发布 GitHub Release，并用 `CF_API_TOKEN` 上传 CurseForge；日志里的 “Build and publish with BigWigsMods/packager” 步骤会显示 `Uploading ...` / `Success!`。
+4. 以后发布：改版本号与更新日志 → 提交 push → 打新的带注释标签并 push。workflow 会自动跑测试、生成同一个 zip、发布 GitHub Release，并用 `CURSEFORGE_API_TOKEN` 上传 CurseForge；日志里的 “Build and publish with BigWigsMods/packager” 步骤会显示 `Uploading ...` / `Success!`。
 5. 想立刻验证自动上传，可删掉远程 / 本地 v1.0.6 标签并重推，或直接发下一个补丁版本（更推荐）。
 
-> 常见失败：`CF_API_TOKEN` 无效或没配、Project ID 写错、TOC 缺少 `X-Curse-Project-ID`、CurseForge 拒收某游戏版本。packager v2.7.0 已会自动把 `16001` 识别成 `1.60.1 / WoW Forever`。
+> 常见失败：`CURSEFORGE_API_TOKEN` 无效或没配、Project ID 写错、TOC 缺少 `X-Curse-Project-ID`、CurseForge 拒收某游戏版本。packager v2.7.0 已会自动把 `16001` 识别成 `1.60.1 / WoW Forever`。
 
 ### 2.4 CurseForge app / 手动下载
 
@@ -208,7 +208,7 @@ lua tests/ui_botfill_test.lua && lua tests/ui_claim_clock_test.lua && lua tests/
 - **git push 要密码**：GitHub 不用账号密码；用 PAT（勾 `repo`）、SSH key、GitHub Desktop 或网页上传。
 - **Actions 权限错误 `Resource not accessible by integration`**：Settings → Actions → General → Workflow permissions 改为 Read and write。
 - **Release workflow 在 “Verify tag matches addon version” 失败**：标签版本和 `Constants.lua` / `RiichiTable.toc` 不一致。
-- **packager 没上传 CurseForge**：检查 TOC 是否有纯数字 `X-Curse-Project-ID`、GitHub secret 名是否恰为 `CF_API_TOKEN`、token 是否有效、Actions 日志中 CurseForge 返回信息。
+- **packager 没上传 CurseForge**：检查 TOC 是否有纯数字 `X-Curse-Project-ID`、GitHub secret 名是否恰为 `CURSEFORGE_API_TOKEN`、token 是否有效、Actions 日志中 CurseForge 返回信息。
 - **CurseForge 审核被拒**：通常是英文描述不完整、名称 / 素材侵权嫌疑或描述与内容不符。按邮件修改后重新提交；保留 `NOTICE.md` 的素材 / 字体说明。
 - **安装后不显示**：确认 `.../AddOns/RiichiTable/RiichiTable.toc`（不要多套一层文件夹）；`/reload` 或重启；在角色选择界面插件列表启用 **雀友日麻 | Riichi Table**；Forever 的 TOC 需要 `16001`（1.0.6 已第一项）。
 - **只想先发 GitHub**：可以。跳过 2.2 之后，推标签只会生成 GitHub Release，packager 自动跳过未配置的 CurseForge。

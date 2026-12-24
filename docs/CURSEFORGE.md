@@ -122,5 +122,5 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 
 - CurseForge 的 Name / Summary / Description 必须英文；如果他们的编辑器不支持 Markdown，粘贴后手动把标题加粗、列表保持分行即可。
 - License 栏：页面若只允许选一个常见许可证，可以选 MIT，但一定要在 Description 的 Credits 段保留「牌面 / 牌桌素材不在 MIT 内」的说明；如果审核要求更明确，选 Custom 并引用 `LICENSE` + `NOTICE.md`。前提是 0.1 的素材再分发权利已确认。
-- 第一次必须手动上传一个 zip，项目才会进入审核；之后在 GitHub 配好 `CF_API_TOKEN` 和 TOC 的 `X-Curse-Project-ID`，推标签即可自动上传同一个 zip。
+- 第一次必须手动上传一个 zip，项目才会进入审核；之后在 GitHub 配好 `CURSEFORGE_API_TOKEN` 和 TOC 的 `X-Curse-Project-ID`，推标签即可自动上传同一个 zip。
 - 截图用 `docs/preview-*.png`，并在图片说明里写 "Simulated UI render (not an in-game screenshot)"；不要把预览说成游戏内实拍。
