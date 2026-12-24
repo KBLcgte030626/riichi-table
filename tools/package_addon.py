@@ -18,7 +18,7 @@ _toc = open(os.path.join(ADDON, "RiichiTable.toc"), encoding="utf-8").read()
 assert _toc.splitlines()[0].startswith("## Interface: 16001,"), "TOC must list WoW Forever interface 16001 first"
 
 # runtime files only; icon.png / logo.png are art sources for docs, not needed in-game
-ALLOW_EXT = (".lua", ".toc", ".tga", ".ttf", ".txt")
+ALLOW_EXT = (".lua", ".toc", ".tga", ".ttf", ".txt", ".ogg", ".mp3")
 SKIP_NAMES = {"icon.png", "logo.png"}
 
 entries = []
@@ -34,7 +34,8 @@ for base, dirs, files in os.walk(ADDON):
 entries.sort(key=lambda e: (0 if e[0] == "RiichiTable.toc" else 1, e[0]))
 for need in ("RiichiTable.toc", "Bootstrap.lua", "UI/App.lua", "Media/tiles.tga",
              "Media/fonts/RiichiSans-Regular.ttf", "Media/fonts/RiichiSans-Bold.ttf",
-             "Media/fonts/OFL-NotoSansSC.txt", "LICENSE.txt"):
+             "Media/fonts/OFL-NotoSansSC.txt", "LICENSE.txt",
+             "Media/Sounds/tile_click.mp3", "Media/Sounds/CREDITS.txt"):
     if need not in [e[0] for e in entries]:
         raise SystemExit("missing required addon file: " + need)
 

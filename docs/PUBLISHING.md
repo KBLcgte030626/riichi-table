@@ -1,4 +1,4 @@
-# 发布到 GitHub 与 CurseForge（1.0.6）
+# 发布到 GitHub 与 CurseForge（含 1.0.6；当前版本 1.0.7）
 
 本指南针对当前项目结构编写。仓库里已准备好：
 
@@ -103,7 +103,7 @@ git push origin v1.0.6
 1. 再跑一遍完整 CI（`test` job）。
 2. 检查标签 `v1.0.6` 与源码 / TOC 的 `1.0.6` 一致。
 3. 调用 `BigWigsMods/packager@v2.7.0`（已锁定到提交 SHA）：
-   - 按 `.pkgmeta` 构建 `RiichiTable-v1.0.6.zip`（顶层文件夹 `RiichiTable/`，内含 `RiichiTable.toc`、Lua、Media、`LICENSE`、`NOTICE.md`、自动生成的 `CHANGELOG.md`）；
+   - 按 `.pkgmeta` 构建 `RiichiTable-v1.0.6.zip`（顶层文件夹 `RiichiTable/`，内含 `RiichiTable.toc`、Lua、Media、`LICENSE`、`NOTICE.md`、`CHANGELOG.md`（现由仓库根目录的英文更新日志提供））；
    - 用内置 `GITHUB_TOKEN` 创建 GitHub **Release**（标签 v1.0.6）并附带 zip；
    - 若 TOC 中有 `## X-Curse-Project-ID` **且** GitHub 配了 `CURSEFORGE_API_TOKEN`，还会把同一个 zip 上传到 CurseForge。
 
@@ -197,7 +197,7 @@ git push origin v1.0.6
 
 ```bash
 lua tests/core_tests.lua && lua tests/game_tests.lua && lua tests/network_tests.lua && \
-lua tests/boot_mock.lua && lua tests/botfill_tests.lua && lua tests/ui_exit_test.lua && \
+lua tests/sound_tests.lua && lua tests/boot_mock.lua && lua tests/botfill_tests.lua && lua tests/ui_exit_test.lua && \
 lua tests/ui_botfill_test.lua && lua tests/ui_claim_clock_test.lua && lua tests/ui_flow.lua
 ```
 

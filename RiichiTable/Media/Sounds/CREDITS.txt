@@ -1,0 +1,21 @@
+Riichi Table - bundled sound asset credits
+===========================================
+
+tile_click.mp3 — used for tile discard cues
+
+  Title:   UI Click Soft Wood V04
+  Author:  zenosounds (https://freesound.org/people/zenosounds/)
+  Source:  https://freesound.org/people/zenosounds/sounds/885316/
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           https://creativecommons.org/licenses/by/4.0/
+
+  Changes: renamed to tile_click.mp3 for bundling; audio content otherwise
+  unmodified. This is the Freesound high-quality preview MP3 transcode:
+  https://cdn.freesound.org/previews/885/885316_19476164-hq.mp3
+
+CC BY 4.0 permits copying, redistribution and adaptation for any purpose,
+including commercially, provided appropriate credit is given, a link to the
+license is included, and changes are indicated. No endorsement by zenosounds
+or Freesound is implied.
+
+All other sound cues in the addon are original or currently silent placeholders.

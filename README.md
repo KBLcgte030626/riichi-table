@@ -3,7 +3,7 @@
 > 在《魔兽世界》里和同一小队 / 团队的队友围一桌，打完整的四人对局日本立直麻将（日麻）。支持 **WoW Forever 1.60.1**，也附带正式服 12.x 的 Interface 声明。
 
 [![License: MIT (code)](https://img.shields.io/badge/license-MIT%20(code)-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.6-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.0.7-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
 
 **下载：** [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) · [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) · [问题反馈](https://github.com/KBLcgte030626/riichi-table/issues)
 
@@ -30,7 +30,7 @@
 
 ### 方式二：GitHub Releases
 
-1. 到 [Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) 下载 `RiichiTable-v1.0.6.zip`。
+1. 到 [Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) 下载 `RiichiTable-v1.0.7.zip`。
 2. 解压到客户端的 `Interface/AddOns/` 目录，使最终路径为：
    `.../Interface/AddOns/RiichiTable/RiichiTable.toc`
    （Forever 客户端一般是 `World of Warcraft/_forever_/Interface/AddOns/`）
@@ -47,6 +47,7 @@
 - **5 秒短考 + 20 秒长考**：人类出牌与鸣牌响应每次合计 25 秒；短考用完进入长考，超时自动摸切 / 跳过。只有自己的未处理鸣牌选择才显示倒计时。
 - **联机防局外信息**：其他玩家遇到吃 / 碰 / 杠 / 荣和选择时，不显示「等待其他玩家 / 等待电脑 / 鸣牌中 / 响应中」，其他人也看不到鸣牌倒计时。联机对局中每次打出牌后先随机等待 1–3 秒再揭晓结果，单看弃牌后的停顿无法判断是否有人可鸣牌；思考钟从揭晓时才开始。（单机练习不加这 1–3 秒等待。）
 - **随机首任庄家**：每场新牌局由种子在四席中随机产生首任庄家，不再固定房主 / 一号位；之后仍按连庄 / 轮庄规则。
+- **轻木出牌音效**：每次有人打出牌（包括电脑牌友）会播放一声轻木点击声，走客户端音效音量；可在「玩法」底部按钮或 `/mj sound` 开关。
 - **随时退出**：右上角红钮或结算页「离开牌桌」都会先弹出确认框；联机房主退出会解散，普通玩家退出后座位由电脑托管。
 
 ## 快捷操作
@@ -57,6 +58,7 @@
 | 规则帮助 | `/mj help` 或界面上的「玩法」 |
 | 重置窗口位置 | `/mj reset` |
 | 离开房间 | `/mj leave` |
+| 打牌音效 | `/mj sound` 开关；`/mj sound on` / `/mj sound off`；`/mj sound test` 试听；也可点「玩法」底部的「音效」按钮 |
 | 出牌 | 轮到你时点击手牌。立直时点击发光的牌；右键任意手牌可取消立直模式 |
 | 鸣牌 / 自摸 / 杠 | 点击手牌上方操作台里的大按钮或整张牌型组合卡 |
 | 离开当前牌局 | 右上角红钮或结算页「离开牌桌」，再确认 |
@@ -83,7 +85,7 @@
 
 ```bash
 lua tests/core_tests.lua && lua tests/game_tests.lua && lua tests/network_tests.lua && \
-lua tests/boot_mock.lua && lua tests/botfill_tests.lua && lua tests/ui_exit_test.lua && \
+lua tests/sound_tests.lua && lua tests/boot_mock.lua && lua tests/botfill_tests.lua && lua tests/ui_exit_test.lua && \
 lua tests/ui_botfill_test.lua && lua tests/ui_claim_clock_test.lua && lua tests/ui_flow.lua
 ```
 
@@ -95,10 +97,11 @@ GitHub Actions 会在 push / PR 时运行完整测试，并在推送 `v*` 标签
 - **牌面 / 牌桌 / 立直棒素材**：由项目作者提供并随插件附带；**不在 MIT 许可范围内**。使用与再分发前请确认素材权利，详见 [NOTICE.md](NOTICE.md)。
 - **字体**：RiichiSans 来自 Noto Sans SC（Google / Adobe），按 SIL Open Font License 1.1 修改并改名；许可全文随附 `OFL-NotoSansSC.txt`。
 - **其他界面美术**：代码绘制，原创。
+- **音效**：`UI Click Soft Wood V04` by [zenosounds](https://freesound.org/people/zenosounds/sounds/885316/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用；仅改名打包，署名与许可链接随附于 `Media/Sounds/CREDITS.txt`，不在 MIT 许可内。
 - 本插件为粉丝作品，与 Blizzard Entertainment 无隶属或背书关系；World of Warcraft 为 Blizzard Entertainment 的商标。
 
 ---
 
 ## English quick start
 
-**Riichi Table** is a full four-player Japanese riichi mahjong addon for World of Warcraft (WoW Forever 1.60.1; TOC also lists Retail 12.x interfaces). Download the zip from [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) or [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest), extract it so that `Interface/AddOns/RiichiTable/RiichiTable.toc` exists, enable the addon, and type `/mj`. Code is MIT; tile/table art is provided by the project owner and is not MIT (see [NOTICE.md](NOTICE.md)); fonts are OFL 1.1. Preview images are offline simulated UI renders, not in-game screenshots. Full English description and changelog are in [docs/CURSEFORGE.md](docs/CURSEFORGE.md).
+**Riichi Table** is a full four-player Japanese riichi mahjong addon for World of Warcraft (WoW Forever 1.60.1; TOC also lists Retail 12.x interfaces). Download the zip from [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) or [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest), extract it so that `Interface/AddOns/RiichiTable/RiichiTable.toc` exists, enable the addon, and type `/mj`. Code is MIT; tile/table art is provided by the project owner and is not MIT (see [NOTICE.md](NOTICE.md)); fonts are OFL 1.1. The discard click sound is "UI Click Soft Wood V04" by zenosounds under CC BY 4.0 (attribution in `Media/Sounds/CREDITS.txt`). Use `/mj sound` to toggle sound or `/mj sound test` to preview. Preview images are offline simulated UI renders, not in-game screenshots. Full English description and changelog are in [docs/CURSEFORGE.md](docs/CURSEFORGE.md).

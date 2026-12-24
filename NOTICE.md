@@ -26,3 +26,13 @@
 ## 5. 界面预览图
 - `docs/preview-*.png` 由 `tests/ui_mock.lua` 在模拟 WoW UI 环境中运行真实插件界面代码、导出绘制指令，再由 `tools/render_preview.py`（Pillow + 随附的 OFL 字体）离线渲染而成；**不是游戏内截图**，用于在没有 WoW 客户端的环境中展示界面设计。
 - 预览里的牌面、牌桌与立直棒是上述用户素材和派生素材。
+
+## 6. 音效素材（CC BY 4.0，不在 MIT 范围内）
+- `RiichiTable/Media/Sounds/tile_click.mp3`：打牌（弃牌）木击音效，原作品 **“UI Click Soft Wood V04”**，作者 **zenosounds**。
+  - 来源：https://freesound.org/people/zenosounds/sounds/885316/
+  - 作者主页：https://freesound.org/people/zenosounds/
+  - 许可证：**Creative Commons Attribution 4.0 International（CC BY 4.0）** — https://creativecommons.org/licenses/by/4.0/
+  - 修改说明：仅改名为 `tile_click.mp3` 以便打包，音频内容未修改；使用的是 Freesound 高质量预览转档（MP3 128 kbps）：https://cdn.freesound.org/previews/885/885316_19476164-hq.mp3
+  - 随插件附带完整署名与许可证链接：`RiichiTable/Media/Sounds/CREDITS.txt`。
+- CC BY 4.0 允许复制、再分发、修改及商业使用，但必须保留署名、许可证链接并说明是否修改；不得暗示作者或 Freesound 为本插件背书。
+- 当前版本**没有**使用任何 WoW 游戏原声、角色语音、音乐或第三方演员/AI 克隆声音；音效只包含上述木击声。

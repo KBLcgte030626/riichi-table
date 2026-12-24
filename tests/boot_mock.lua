@@ -14,6 +14,11 @@ App.session = nil; App.comm = nil; App.myId = nil; App.myRealm = nil; App.minima
 
 -- mock WoW integration APIs
 local sent = {}
+local soundPlayed = {}
+PlaySoundFile = function(path, channel)
+  soundPlayed[#soundPlayed + 1] = { path = path, channel = channel }
+  return true
+end
 C_ChatInfo = {
   registered = nil,
   RegisterAddonMessagePrefix = function(prefix) C_ChatInfo.registered = prefix; return true end,
@@ -179,6 +184,21 @@ check(App.table.view:IsShown(), "non-host table view shown")
 check(App.table.seatByPos.bottom == 2 and App.table.seatByPos.right == 3 and App.table.seatByPos.top == 4 and App.table.seatByPos.left == 1, "seated seat rotation for seat 2")
 check(App.session:GetHostName() == "队友甲", "host name shown for non-host")
 UI:Capture("table_nonhost")
+
+-- sound: default on, test cue, slash/help toggle persistence
+check(App.sound ~= nil and App.sound:IsEnabled() == true and App.db.sound == true, "sound enabled by default")
+check(App.helpSoundBtn ~= nil and App.helpSoundBtn.label:GetText() == "音效：开", "help sound button starts on")
+SlashCmdList.RIICHITABLE("sound test")
+check(#soundPlayed == 1 and soundPlayed[1].path == "Interface\\AddOns\\RiichiTable\\Media\\Sounds\\tile_click.mp3" and soundPlayed[1].channel == "SFX", "sound test plays wood click through SFX channel")
+SlashCmdList.RIICHITABLE("sound off")
+check(App.sound:IsEnabled() == false and App.db.sound == false and App.helpSoundBtn.label:GetText() == "音效：关", "/mj sound off persists and updates help button")
+SlashCmdList.RIICHITABLE("sound")
+check(App.sound:IsEnabled() == true and App.db.sound == true and App.helpSoundBtn.label:GetText() == "音效：开", "/mj sound toggles back on")
+-- clicking the help footer button toggles too
+App.helpSoundBtn.scripts.OnClick(App.helpSoundBtn, "LeftButton")
+check(App.sound:IsEnabled() == false and App.db.sound == false, "help sound button toggles sound state")
+SlashCmdList.RIICHITABLE("sound on")
+check(App.sound:IsEnabled() == true and App.db.sound == true, "/mj sound on restores sound")
 
 print(string.format("BOOT MOCK: %d passed, %d failed; sent=%d", passed, failed, #sent))
 if failed > 0 then os.exit(1) end

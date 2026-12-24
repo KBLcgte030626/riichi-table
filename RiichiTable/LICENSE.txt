@@ -22,9 +22,10 @@ SOFTWARE.
 
 ---
 The MIT license above covers the addon source code (Lua, tools and tests).
-Bundled art supplied by the user and third-party fonts (SIL Open Font License
-1.1) are NOT covered by the MIT license; see NOTICE.md and
-RiichiTable/Media/fonts/OFL-NotoSansSC.txt.
+Bundled art supplied by the user, third-party fonts (SIL Open Font License
+1.1) and the sound effect (CC BY 4.0) are NOT covered by the MIT license;
+see NOTICE.md, RiichiTable/Media/fonts/OFL-NotoSansSC.txt and
+RiichiTable/Media/Sounds/CREDITS.txt.
 
 ---
 Addon package notice:
@@ -32,3 +33,8 @@ Addon package notice:
   the project's procedural generator; see project NOTICE.md.
 - Fonts under Media/fonts/ are modified subsets of Noto Sans SC under SIL OFL 1.1;
   see Media/fonts/OFL-NotoSansSC.txt and Media/fonts/README.txt.
+- Media/Sounds/tile_click.mp3 is "UI Click Soft Wood V04" by zenosounds
+  (https://freesound.org/people/zenosounds/sounds/885316/), licensed under
+  Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/ ; renamed only, audio unmodified.
+  Full attribution is in Media/Sounds/CREDITS.txt.

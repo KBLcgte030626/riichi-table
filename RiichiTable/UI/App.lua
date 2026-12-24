@@ -1,6 +1,7 @@
 -- Riichi Table - application shell: root frame, events, session wiring, minimap, slash commands
 local addonName, NS = ...
 local Theme, Widgets, Util, Hand, Comm, Session, Protocol, AI = NS.Theme, NS.Widgets, NS.Util, NS.Hand, NS.Comm, NS.Session, NS.Protocol, NS.AI
+local Sound = NS.Sound
 local TILES = NS.TILES
 local App = {}
 NS.App = App
@@ -161,6 +162,8 @@ function App:InitDB()
   self.db = RiichiTableDB
   if type(self.db.pos) ~= "table" then self.db.pos = nil end
   self.db.version = NS.VERSION
+  if self.db.sound == nil then self.db.sound = true end
+  if Sound then self.sound = Sound.new({ enabled = self.db.sound ~= false, db = self.db }) end
 end
 
 function App:SavePosition()
@@ -274,6 +277,10 @@ function App:BuildHelp()
   local close = Widgets.Button({ parent = panel, x = 298, y = 496, w = 164, h = 42, text = "知道了", style = "gold", size = 15,
     onClick = function() self.helpShown = false; self.helpFrame:Hide() end })
   close:SetFrameLevel(84)
+  self.helpSoundBtn = Widgets.Button({ parent = panel, x = 104, y = 496, w = 170, h = 42, text = "音效：开", style = "dark", size = 14,
+    onClick = function() self:SetSoundEnabled(not (self.sound and self.sound:IsEnabled())) end })
+  self.helpSoundBtn:SetFrameLevel(84)
+  self:RefreshSoundButton()
   local function addColumn(x, w, items)
     local y = 98
     for _, it in ipairs(items) do
@@ -565,12 +572,45 @@ function App:ResetPosition()
   self:AddChat("窗口位置已重置。拖动标题区域可移动窗口。")
 end
 
+function App:RefreshSoundButton()
+  if self.helpSoundBtn and self.sound then
+    Widgets.SetButton(self.helpSoundBtn, self.sound:IsEnabled() and "音效：开" or "音效：关", true, "dark")
+  end
+end
+
+function App:SetSoundEnabled(on, silent)
+  if not self.sound then return end
+  self.sound:SetEnabled(on and true or false)
+  self:RefreshSoundButton()
+  if not silent then
+    if self.sound:IsEnabled() then
+      self:AddChat("打牌音效已开启：每次打出牌会播放轻木点击声。")
+    else
+      self:AddChat("打牌音效已关闭。再次输入 |cffffffcc/mj sound|r 或点「玩法」底部按钮可重新开启。")
+    end
+  end
+end
+
 function App:OnSlash(msg)
   local m = string.lower(Util.trim(msg or ""))
   if m == "reset" then
     self:ResetPosition()
   elseif m == "leave" then
     if self.session then self.session:LeaveRoom() end
+  elseif m == "sound" then
+    if self.sound then self:SetSoundEnabled(not self.sound:IsEnabled()) else self:AddChat("音效模块尚未初始化。") end
+  elseif m == "sound on" then
+    self:SetSoundEnabled(true, true)
+    self:AddChat("打牌音效已开启。")
+  elseif m == "sound off" then
+    self:SetSoundEnabled(false, true)
+    self:AddChat("打牌音效已关闭。")
+  elseif m == "sound test" then
+    if self.sound and Sound and self.sound:PlayFile(Sound.ASSETS.discard, true) then
+      self:AddChat("正在播放打牌音效试听。")
+    else
+      self:AddChat("试听播放失败：请确认客户端已开启音效，或在游戏内重试。")
+    end
   elseif m == "help" then
     if self.root then self:ToggleHelp(true) end
   else
@@ -605,6 +645,7 @@ function App:SetupRuntime()
     newRoomId = function() return "R" .. string.upper(Util.base36(math.random(0, 1679615))) end,
     notify = function(kind, text) self:OnNotify(kind, text) end,
     onChange = function(ses) self:OnSessionChanged(ses) end,
+    onCue = function(cue, seat, action) if self.sound then self.sound:OnCue(cue) end end,
     comm = self.comm,
   }
   self.session = Session.new(env)

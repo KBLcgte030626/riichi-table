@@ -4,7 +4,7 @@ if arg and arg[0] then root = arg[0]:match("^(.*)/tests/[^/]+$") or "." end
 local ns = {}
 local function load(f) assert(loadfile(root .. "/RiichiTable/" .. f))("RiichiTable", ns) end
 for _, f in ipairs({
-  "Core/Util.lua", "Core/Constants.lua", "Core/Hand.lua", "Core/Scoring.lua", "Core/Game.lua", "Core/AI.lua",
+  "Core/Util.lua", "Core/Constants.lua", "Core/Sound.lua", "Core/Hand.lua", "Core/Scoring.lua", "Core/Game.lua", "Core/AI.lua",
   "Net/Protocol.lua", "Net/Comm.lua", "Net/Session.lua",
   "UI/Theme.lua", "UI/Widgets.lua", "UI/Table.lua", "UI/Result.lua", "UI/Lobby.lua", "UI/App.lua",
 }) do load(f) end

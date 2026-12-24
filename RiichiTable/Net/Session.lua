@@ -1,6 +1,7 @@
 -- Riichi Table - lobby, host-authoritative network session, sync and local practice (pure logic)
 local addonName, NS = ...
 local Util, Protocol, Game, AI = NS.Util, NS.Protocol, NS.Game, NS.AI
+local Sound = NS.Sound -- optional pure cue engine (loaded before Session in the TOC)
 local Session = {}
 Session.__index = Session
 NS.Session = Session
@@ -91,6 +92,24 @@ end
 function Session:Now() return self.clock() end
 function Session:Changed() if self.env.onChange then self.env.onChange(self) end end
 function Session:Notify(kind, text) if self.env.notify then self.env.notify(kind, text) end end
+
+-- Audio cues are derived only from live, successful action application, never from
+-- a sync/reconnect replay. Sound is optional so headless rule tests need not load it.
+function Session:_CueSnapshot()
+  if not Sound or not self.env.onCue or not self.game then return nil end
+  local ok, snap = pcall(Sound.Snapshot, self.game.state)
+  if ok then return snap end
+  return nil
+end
+
+function Session:_EmitCues(before, seat, action)
+  if not before or not Sound or not self.env.onCue or not self.game then return end
+  local ok, after = pcall(Sound.Snapshot, self.game.state)
+  if not ok then return end
+  local okDiff, cues = pcall(Sound.Diff, before, after, seat, action)
+  if not okDiff or type(cues) ~= "table" then return end
+  for i = 1, #cues do pcall(self.env.onCue, cues[i], seat, action) end
+end
 
 function Session:GetGroupList()
   if type(self.env.getGroupIds) ~= "function" then return { self.myId } end
@@ -523,6 +542,7 @@ end
 
 function Session:_HostApply(seat, action, source, now)
   if not self.game then return false, "no game" end
+  local cueBefore = self:_CueSnapshot()
   local ok, err = self.game:apply(seat, action)
   if not ok then return false, err end
   self.seq = self.seq + 1
@@ -538,6 +558,7 @@ function Session:_HostApply(seat, action, source, now)
     if not room.localPractice then self:_BroadcastLobby(1) end
   end
   self:_OnHostStateChanged(now)
+  self:_EmitCues(cueBefore, seat, action)
   self:Changed()
   return true
 end
@@ -927,12 +948,14 @@ function Session:_OnAction(rest, now)
   if not self.game or self.gameId ~= gameId then self:RequestSync(now); return end
   if seq <= self.seq then return end
   if seq > self.seq + 1 then self:RequestSync(now); return end
+  local cueBefore = self:_CueSnapshot()
   local ok = self.game:apply(seat, action)
   if not ok then self:RequestSync(now); return end
   self.seq = seq
   self.actionLog = Protocol.appendLog(self.actionLog, seat, action)
   self.lastHostSeen = now
   if self.game.state.phase == "gameEnd" then room.status = "ended" end
+  self:_EmitCues(cueBefore, seat, action)
   self:Changed()
 end
 

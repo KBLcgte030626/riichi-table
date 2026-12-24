@@ -7,14 +7,14 @@ Usage:
   python3 tools/check_forever_install.py --deploy   # copy runtime files into the installed AddOns/RiichiTable
 
 Default client folder: /mnt/d/ZW/World of Warcraft/_forever_  (override with --client PATH)
-Only runtime files are deployed (.lua .toc .tga .ttf .txt; icon.png/logo.png are not needed).
+Only runtime files are deployed (.lua .toc .tga .ttf .txt .ogg .mp3; icon.png/logo.png are not needed).
 """
 import os, sys, re, shutil, zipfile, hashlib, argparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADDON = os.path.join(ROOT, "RiichiTable")
 DEFAULT_CLIENT = "/mnt/d/ZW/World of Warcraft/_forever_"
-RUNTIME_EXT = (".lua", ".toc", ".tga", ".ttf", ".txt")
+RUNTIME_EXT = (".lua", ".toc", ".tga", ".ttf", ".txt", ".ogg", ".mp3")
 SKIP = {"icon.png", "logo.png"}
 FOREVER_INTERFACE = "16001"
 
