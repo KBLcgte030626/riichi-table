@@ -1,4 +1,4 @@
--- Riichi Table - UI tests for tile-combination claim chooser and 5s + 20s consideration clocks.
+-- Riichi Table - UI tests for tile-combination claim chooser and per-hand 5s short + 20s long consideration pools.
 local root = "."
 if arg and arg[0] then root = arg[0]:match("^(.*)/tests/[^/]+$") or "." end
 local UI = dofile(root .. "/tests/ui_mock.lua")
@@ -104,7 +104,7 @@ local function initClaim(hand1, claimed)
   local ok, err = g:apply(4, { type = "discard", tile = claimed })
   if not ok or g.state.phase ~= "claim" then error("failed to create claim state: " .. tostring(err) .. " phase=" .. tostring(g.state.phase)) end
   ses.game = g; ses.gameId = "GCLAIM" .. gameSerial; ses.seq = 1; ses.actionLog = ""; ses.mySeat = 1
-  tableUI.riichiMode = false; tableUI.timerKey = nil; tableUI.timerSeenAt = nil
+  tableUI.riichiMode = false; tableUI:ResetThinkClock()
   ses:PurgeHostTimers()
   ses:_OnHostStateChanged(UI.time)
   App:Refresh()
@@ -135,7 +135,7 @@ local function checkLayout(label)
   local bar = tableUI.dock
   local expW, expH = compact and 250 or 1008, compact and 84 or 88
   local expBtnH = compact and 56 or 66
-  local expTimerFont = compact and 16 or 20
+  local expTimerFont = compact and 20 or 24
   local barLeft, barRight = bar:GetLeft(), bar:GetLeft() + bar:GetWidth()
   check(bar:GetWidth() == expW and bar:GetHeight() == expH, label .. ": dock size matches mode", tostring(bar:GetWidth()) .. "x" .. tostring(bar:GetHeight()))
   if compact then
@@ -161,16 +161,21 @@ local function checkLayout(label)
     check(left >= prevRight - 0.01, label .. ": button " .. i .. " does not overlap previous", left .. " vs " .. prevRight)
     prevRight = right
   end
-  if tableUI.timerActive and tableUI.timerKind == "claim" then
-    check(tableUI.dockTimerLabel:IsShown() and tableUI.dockTimerLabel:GetText():find("考") ~= nil, label .. ": claim timer label shown")
-    if compact then
-      local tb = tableUI.dockTimerLabel:Resolve()
-      local first = shown[1]:Resolve()
-      check(tb.top + tb.h <= first.top + 1.0, label .. ": compact timer occupies the top row above the cards", (tb.top + tb.h) .. " vs " .. first.top)
-    else
-      local timerLeft = tableUI.dockTimerLabel:GetLeft()
-      check(prevRight <= timerLeft + 0.01, label .. ": last claim button clears timer label", prevRight .. " vs " .. timerLeft)
-    end
+  if compact then
+    -- Compact dock no longer owns a countdown: the large left-side hint card shows it.
+    check(not tableUI.dockTimerLabel:IsShown(), label .. ": compact dock hides its internal timer label")
+    check(tableUI.hintLabel:IsShown() and tableUI.hintLabel:GetText():find("考") ~= nil, label .. ": compact mode shows the countdown in the left hint card", tableUI.hintLabel:GetText())
+    local hb = tableUI.hintLabel:Resolve()
+    check(tableUI.hintLabel.fontSize == 24 and tableUI.hintLabel.justifyH == "LEFT", label .. ": left hint clock is 24px bold and left-aligned", tostring(tableUI.hintLabel.fontSize) .. " " .. tostring(tableUI.hintLabel.justifyH))
+    check(hb.left <= 30 and hb.left + hb.w <= 400 and hb.top >= 480 and hb.top + hb.h <= 555, label .. ": left hint clock sits on the lower-left felt", hb.left .. "," .. hb.top .. " " .. hb.w .. "x" .. hb.h)
+  elseif tableUI.timerActive and tableUI.timerKind == "claim" then
+    check(tableUI.dockTimerLabel:IsShown() and tableUI.dockTimerLabel:GetText():find("考") ~= nil, label .. ": wide dock countdown shown")
+    check(tableUI.dockTimerLabel.fontSize == 24, label .. ": wide dock countdown is 24px bold", tableUI.dockTimerLabel.fontSize)
+    local timerLeft = tableUI.dockTimerLabel:GetLeft()
+    local timerRight = timerLeft + tableUI.dockTimerLabel:GetWidth()
+    local firstLeft = shown[1]:GetLeft()
+    check(timerLeft <= barLeft + 26, label .. ": wide dock countdown anchored at the left inside the dock", timerLeft)
+    check(timerRight <= firstLeft - 2, label .. ": wide claim buttons start to the right of the large timer", timerRight .. " vs " .. firstLeft)
   end
 end
 
@@ -182,7 +187,7 @@ do
   local g = initClaim(hand1, claimed)
   check(tableUI.dock:IsShown(), "ron claim: big floating action dock shown")
   check(tableUI.prompt:IsShown() and tableUI.prompt:GetText():find("选择") ~= nil, "ron claim: prompt strip below dock explains choosing")
-  check(not tableUI.hintLabel:IsShown(), "ron claim: right hint replaced by dock countdown")
+  check(not tableUI.hintLabel:IsShown(), "ron claim: wide dock countdown replaces the left hint card")
   for _, b in ipairs(tableUI.actionButtons) do check(not b:IsShown(), "ron claim: normal action buttons hidden") end
   local shown = shownClaimButtons()
   eq(#shown, 5, "ron claim: 荣和 + 吃3-4-5 + 吃4-5-6 + 吃5-6-7 + 跳过")
@@ -329,13 +334,14 @@ do
   local db = tableUI.dock:Resolve()
   check(db.top >= 468 and db.top + db.h <= 560, "compact dock is above the hand and below the side panels", db.top)
   tableUI:UpdateClock(UI.time)
-  eq(tableUI.dockTimerLabel:GetText(), "短考 5.0s", "compact dock countdown shows short phase")
-  check(tableUI.dockTimerLabel.fontSize == 16, "compact countdown is 16px bold")
+  eq(tableUI.hintLabel:GetText(), "请响应 · 短考 5.0s", "compact mode shows short clock in the large left hint")
+  check(not tableUI.dockTimerLabel:IsShown(), "compact dock has no small internal countdown")
+  check(tableUI.hintLabel.fontSize == 24 and tableUI.hintLabel.justifyH == "LEFT", "compact hint clock is 24px bold and left-aligned")
   checkLayout("compact chi+pass")
   UI:Capture("claim_compact")
   tableUI:UpdateClock(UI.time + 5.0)
-  eq(tableUI.dockTimerLabel:GetText(), "长考 20.0s", "compact dock countdown switches to long phase")
-  check(tableUI.dockTimerLabel.color[2] < 0.8, "compact long-phase countdown is orange")
+  eq(tableUI.hintLabel:GetText(), "请响应 · 长考 20.0s", "compact mode left hint enters long phase after short")
+  check(tableUI.hintLabel.color[2] < 0.8, "compact long-phase left hint is orange")
   tableUI:UpdateClock(UI.time)
   click(chi5, "吃 5-6-7")
   local m = ses.game.state.melds[1][1]
@@ -373,7 +379,12 @@ do
   tableUI.timerKey = nil; tableUI.timerSeenAt = nil; App:Refresh()
   check(tableUI.timerActive and tableUI.timerKind == "discard", "own discard turn clock active")
   check(not tableUI.dock:IsShown(), "no dock when no extra action buttons are available")
-  check(tableUI.hintLabel:IsShown(), "bottom-right hint visible when dock hidden")
+  check(tableUI.hintLabel:IsShown(), "large left hint visible when dock hidden")
+  check(tableUI.hintLabel.fontSize == 24 and tableUI.hintLabel.justifyH == "LEFT", "left hint clock is 24px bold, left-aligned", tostring(tableUI.hintLabel.fontSize) .. " " .. tostring(tableUI.hintLabel.justifyH))
+  do
+    local hb = tableUI.hintLabel:Resolve()
+    check(hb.left <= 30 and hb.left + hb.w <= 400 and hb.top >= 480 and hb.top + hb.h <= 555, "left hint clock sits on the lower-left felt", hb.left .. "," .. hb.top .. " " .. hb.w .. "x" .. hb.h)
+  end
   -- reopening / refreshing must keep the original observation time (hidden-window tracking)
   local ownSeenAt = tableUI.timerSeenAt
   UI.time = UI.time + 2.0
@@ -444,8 +455,8 @@ do
   check(tableUI.dockCompact == true, "two actions fit the compact blank-area dock")
   check(tableUI.dock:GetWidth() == 250 and tableUI.dock:GetHeight() == 84, "compact action dock is 250x84")
   check(tableUI.dock:GetLeft() >= 608 and tableUI.dock:GetLeft() + 250 <= 860, "compact action dock sits in the lower-right blank felt")
-  check(tableUI.dockTimerLabel:IsShown(), "large dock countdown shown")
-  check(not tableUI.hintLabel:IsShown(), "bottom-right hint hidden while dock visible")
+  check(not tableUI.dockTimerLabel:IsShown(), "compact action dock has no small internal countdown")
+  check(tableUI.hintLabel:IsShown(), "large left hint stays visible beside compact action dock")
   check(tableUI.prompt:IsShown(), "prompt strip below dock still visible")
   local shown = {}
   local tsumoBtn, riichiBtn
@@ -471,14 +482,11 @@ do
   end
   check(tsumoBtn.style == "big_gold", "自摸 uses big gold skin")
   check(riichiBtn.style == "big_green", "立直 uses big green skin")
-  check(tableUI.dockTimerLabel.fontSize == 16, "compact dock countdown is 16px bold")
-  local tb = tableUI.dockTimerLabel:Resolve()
-  local firstBtn = tableUI.actionButtons[1]:Resolve()
-  check(tb.top + tb.h <= firstBtn.top + 1.0, "compact countdown sits in the top row above the buttons")
+  check(tableUI.hintLabel.fontSize == 24, "compact-dock mode uses the 24px left hint clock")
   tableUI:UpdateClock(UI.time)
-  eq(tableUI.dockTimerLabel:GetText(), "短考 5.0s", "big dock countdown starts at 短考 5.0s")
+  eq(tableUI.hintLabel:GetText(), "你的回合 · 短考 5.0s", "compact action dock starts at 短考 5.0s in the left hint")
   tableUI:UpdateClock(UI.time + 5.1)
-  eq(tableUI.dockTimerLabel:GetText(), "长考 19.9s", "big dock countdown enters long phase after short")
+  eq(tableUI.hintLabel:GetText(), "你的回合 · 长考 19.9s", "compact action dock left hint enters long phase after short")
   tableUI:UpdateClock(UI.time)
   -- enlarged hand + dora corner badges (normal 5m and red 5m; indicator 4m)
   local big, badgeCount = 0, 0
@@ -505,7 +513,9 @@ end
 
 print("== wide dock: many turn actions stay large, inside the dock and non-overlapping ==")
 do
+  tableUI:ResetThinkClock()
   tableUI.timerActive = true; tableUI.timerKind = "discard"
+  tableUI.timerKey = "wide-test"; tableUI.timerSeenAt = UI.time; tableUI.timerLongAtStart = 20
   local specs = {
     { text = "自摸", style = "gold" }, { text = "立直", style = "green" },
     { text = "暗杠 五万", style = "green" }, { text = "暗杠 九筒", style = "green" },
@@ -518,10 +528,12 @@ do
   local dockLeft, dockRight = tableUI.dock:GetLeft(), tableUI.dock:GetLeft() + tableUI.dock:GetWidth()
   local prevRight = -math.huge
   local shownActions = 0
+  local firstActionLeft
   for _, b in ipairs(tableUI.actionButtons) do
     if b:IsShown() then
       shownActions = shownActions + 1
       local l, r = b:GetLeft(), b:GetLeft() + b:GetWidth()
+      if not firstActionLeft then firstActionLeft = l end
       check(b:GetHeight() == 64, "wide action button stays 64px tall even with 8 actions", b:GetHeight())
       check(b:GetWidth() >= 94, "wide action button stays at least 94px wide", b:GetWidth())
       check(b.label.fontSize and b.label.fontSize >= 15, "wide action font stays >=15px", b.label.fontSize)
@@ -531,8 +543,9 @@ do
     end
   end
   eq(shownActions, 8, "all eight large action buttons shown")
-  check(tableUI.dockTimerLabel.fontSize == 20 and tableUI.dockTimerLabel:IsShown(), "wide dock timer visible at 20px")
-  check(prevRight <= tableUI.dockTimerLabel:GetLeft() + 0.01, "wide actions clear the countdown column", prevRight .. " vs " .. tableUI.dockTimerLabel:GetLeft())
+  check(tableUI.dockTimerLabel.fontSize == 24 and tableUI.dockTimerLabel:IsShown(), "wide dock timer visible at 24px bold")
+  check(tableUI.dockTimerLabel:GetLeft() <= dockLeft + 26, "wide dock timer sits on the left inside the dock", tableUI.dockTimerLabel:GetLeft())
+  check(tableUI.dockTimerLabel:GetLeft() + tableUI.dockTimerLabel:GetWidth() <= firstActionLeft - 2, "wide actions clear the left countdown column", tostring(tableUI.dockTimerLabel:GetLeft() + tableUI.dockTimerLabel:GetWidth()) .. " vs " .. tostring(firstActionLeft))
   tableUI:UpdateClock(UI.time)
   check(tableUI.dockTimerLabel:GetText() == "短考 5.0s", "wide dock timer still updates", tableUI.dockTimerLabel:GetText())
   tableUI:LayoutDock()
@@ -593,6 +606,175 @@ do
   sub2 = tableUI:SeatSubText(g.state, 2, false)
   check(not sub2:find("响应") and not sub2:find("等待"), "discardPause seat tag does not leak", sub2)
   check(tableUI.timerActive == false, "discardPause has no decision clock")
+end
+
+print("== per-hand long pool in table UI: carries across decisions, stops at short-only when empty, resets on redeal ==")
+do
+  UI.time = 70000
+  local t0 = UI.time
+  ses.room.localPractice = true
+  ses.room.members = { "你", "__bot_qinglan", "__bot_bailu", "__bot_xuanshuang" }
+  ses.room.hostId = "你"; ses.room.status = "playing"; ses.mySeat = 1
+  ses.autoSeats = { [2] = true, [3] = true, [4] = true }
+  local g = Game.new(990001, ses.room.members, rules)
+  local f = fillerHand()
+  local ownHand = { cid(1, 1), cid(1, 2), cid(9, 1), cid(9, 2), cid(10, 1), cid(10, 2), cid(18, 1), cid(18, 2), cid(19, 1), cid(19, 2), cid(27, 1), cid(28, 1), cid(29, 1), cid(5, 3) }
+  Hand.sortHand(ownHand)
+  setupState(g, {
+    phase = "discard", turnSeat = 1, drawnTile = cid(22, 1),
+    hands = { ownHand, Util.arrayCopy(f), Util.arrayCopy(f), Util.arrayCopy(f) },
+    liveWall = dummyWall(20, 31), deadWall = makeDead(), doraIndicators = { cid(4, 1) },
+  })
+  g.state.handSerial = 1
+  ses.game = g; ses.gameId = "GPOOLUI"; ses.seq = 1; ses.actionLog = ""
+  ses.thinkClock = ns.ThinkClock.new(); tableUI:ResetThinkClock()
+  ses:PurgeHostTimers(); ses:_OnHostStateChanged(t0); App:Refresh()
+  check(tableUI.hintLabel:IsShown() and tableUI.hintLabel.fontSize == 24, "pool UI: left hint is the visible 24px clock")
+  check(tableUI.hintBg:IsShown() and tableUI.hintAccent:IsShown(), "pool UI: left clock background card visible with hint")
+  eq(tableUI.hintLabel:GetText(), "你的回合 · 短考 5.0s", "pool UI: first decision starts at short 5.0s")
+  check(math.abs(ses.turnDeadline - (t0 + 25.0)) < 1e-6, "pool host: first decision of hand gets 25s (5s short + 20s long)", tostring(ses.turnDeadline))
+  -- Next own decision at t0+8: previous lasted 8s -> 3s beyond short -> long pool 17s.
+  local function nextOwnDecision(now)
+    UI.time = now
+    local st = g.state
+    st.phase = "discard"; st.turnSeat = 1; st.pending = nil; st.handResult = nil
+    st.discards[1] = st.discards[1] or {}
+    st.discards[1][#st.discards[1] + 1] = { tile = cid(5, 3) }
+    st.drawnTile = cid(27, 1)
+    st.liveWall = dummyWall(20 - #st.discards[1], 31)
+    ses:_OnHostStateChanged(now)
+    App:Refresh()
+  end
+  nextOwnDecision(t0 + 8.0)
+  check(math.abs(ses.thinkClock.pools[1] - 17.0) < 1e-6, "pool host: 8s decision consumes 3s of long pool", tostring(ses.thinkClock.pools[1]))
+  check(math.abs(tableUI.thinkClock.pools[1] - 17.0) < 1e-6, "pool UI: same 3s consumption tracked for display", tostring(tableUI.thinkClock.pools[1]))
+  check(math.abs(ses.turnDeadline - (t0 + 8.0 + 22.0)) < 1e-6, "pool host: next decision budget is 22s (5s short + 17s remaining long)", tostring(ses.turnDeadline))
+  eq(tableUI.hintLabel:GetText(), "你的回合 · 短考 5.0s", "pool UI: fresh short 5.0s for the next decision")
+  tableUI:UpdateClock(t0 + 13.0)
+  eq(tableUI.hintLabel:GetText(), "你的回合 · 长考 17.0s", "pool UI: long phase shows carried 17.0s remaining, not 20.0s")
+  nextOwnDecision(t0 + 20.0) -- previous lasted 12s -> used 7s -> pool 10s
+  check(math.abs(ses.thinkClock.pools[1] - 10.0) < 1e-6 and math.abs(tableUI.thinkClock.pools[1] - 10.0) < 1e-6, "pool: a 12s decision consumes 7s, leaving 10s in both host and UI clocks", tostring(ses.thinkClock.pools[1]) .. "/" .. tostring(tableUI.thinkClock.pools[1]))
+  check(math.abs(ses.turnDeadline - (t0 + 35.0)) < 1e-6, "pool host: remaining 10s long + 5s short gives 15s budget", tostring(ses.turnDeadline))
+  tableUI:UpdateClock(t0 + 25.0)
+  eq(tableUI.hintLabel:GetText(), "你的回合 · 长考 10.0s", "pool UI: long phase now shows the remaining 10.0s hand pool")
+  nextOwnDecision(t0 + 35.0) -- previous lasted 15s -> used 10s -> pool 0s
+  check(math.abs(ses.thinkClock.pools[1]) < 1e-6 and math.abs(tableUI.thinkClock.pools[1]) < 1e-6, "pool: long allowance reaches zero after 20s total across decisions", tostring(ses.thinkClock.pools[1]) .. "/" .. tostring(tableUI.thinkClock.pools[1]))
+  check(math.abs(ses.turnDeadline - (t0 + 40.0)) < 1e-6, "pool host: exhausted seat gets only 5s short deadline", tostring(ses.turnDeadline))
+  eq(tableUI.hintLabel:GetText(), "你的回合 · 短考 5.0s", "pool UI: exhausted seat still gets a fresh short 5.0s")
+  tableUI:UpdateClock(t0 + 38.0)
+  eq(tableUI.hintLabel:GetText(), "你的回合 · 短考 2.0s", "pool UI: exhausted seat counts down short only")
+  local overText, overPhase = tableUI:ThinkClockText(t0 + 40.0)
+  eq(overText, "短考 0.0s", "pool UI: exhausted seat expiry reports 短考 0.0s, not 长考 0.0s")
+  eq(overPhase, "over", "pool UI: exhausted expiry is over phase")
+  tableUI:UpdateClock(t0 + 40.0)
+  eq(tableUI.hintLabel:GetText(), "你的回合 · 短考 0.0s", "pool UI: hint at exhausted expiry stays short-only")
+  check(tableUI.hintLabel.color[1] > 0.9 and tableUI.hintLabel.color[2] < 0.5, "pool UI: expired short clock turns red")
+  check(not tableUI.hintLabel:GetText():find("长考"), "pool UI: no long-phase text once the pool is spent")
+  -- Next hand (same game, new handSerial): all long pools return to 20s.
+  UI.time = t0 + 45.0
+  local st = g.state
+  st.handSerial = 2; st.phase = "discard"; st.turnSeat = 1; st.pending = nil; st.handResult = nil
+  st.discards = { {}, {}, {}, {} }; st.drawnTile = cid(9, 1); st.liveWall = dummyWall(20, 31)
+  ses:_OnHostStateChanged(UI.time); App:Refresh()
+  check(math.abs(ses.thinkClock.pools[1] - 20.0) < 1e-6 and math.abs(tableUI.thinkClock.pools[1] - 20.0) < 1e-6, "pool reset: redeal restores 20s long pool for host and UI", tostring(ses.thinkClock.pools[1]) .. "/" .. tostring(tableUI.thinkClock.pools[1]))
+  check(math.abs(ses.turnDeadline - (UI.time + 25.0)) < 1e-6, "pool reset: first decision of new hand gets the full 25s again", tostring(ses.turnDeadline))
+  eq(tableUI.hintLabel:GetText(), "你的回合 · 短考 5.0s", "pool reset: new hand starts a fresh short clock")
+  tableUI:UpdateClock(UI.time + 5.0)
+  eq(tableUI.hintLabel:GetText(), "你的回合 · 长考 20.0s", "pool reset: new hand long clock is back to 20.0s")
+end
+
+print("== host timeout after exhaustion: auto-discard at short deadline, slower than 5s does nothing ==")
+do
+  local t = 80000; UI.time = t
+  ses.room.localPractice = true
+  ses.room.members = { "你", "__bot_qinglan", "__bot_bailu", "__bot_xuanshuang" }
+  ses.room.hostId = "你"; ses.room.status = "playing"; ses.mySeat = 1
+  ses.autoSeats = { [2] = true, [3] = true, [4] = true }
+  local g = Game.new(990002, ses.room.members, rules)
+  local f = fillerHand()
+  local ownHand = { cid(1, 1), cid(1, 2), cid(9, 1), cid(9, 2), cid(10, 1), cid(10, 2), cid(18, 1), cid(18, 2), cid(19, 1), cid(19, 2), cid(27, 1), cid(28, 1), cid(29, 1), cid(5, 3) }
+  Hand.sortHand(ownHand)
+  setupState(g, {
+    phase = "discard", turnSeat = 1, drawnTile = cid(5, 3),
+    hands = { ownHand, Util.arrayCopy(f), Util.arrayCopy(f), Util.arrayCopy(f) },
+    liveWall = dummyWall(20, 31), deadWall = makeDead(), doraIndicators = { cid(4, 1) },
+  })
+  g.state.handSerial = 1
+  ses.game = g; ses.gameId = "GHOSTSHORT"; ses.seq = 1; ses.actionLog = ""
+  ses.thinkClock = ns.ThinkClock.new()
+  ses.thinkClock:Update("GHOSTSHORT:1", {}, t)
+  ses.thinkClock.pools[1] = 0
+  ses:PurgeHostTimers(); ses:_OnHostStateChanged(t)
+  check(math.abs(ses.turnDeadline - (t + 5.0)) < 1e-6, "exhausted host deadline is exactly 5s", tostring(ses.turnDeadline))
+  local seq0 = ses.seq
+  UI.time = t + 4.99; ses:_HostTick(UI.time)
+  check(ses.seq == seq0 and g.state.phase == "discard" and g.state.turnSeat == 1 and #(g.state.discards[1] or {}) == 0, "exhausted host waits through the 5s short window")
+  UI.time = t + 5.0; ses:_HostTick(UI.time)
+  check(ses.seq > seq0, "at t+5.0 host applies automatic timeout discard", tostring(ses.seq) .. " vs " .. tostring(seq0))
+  eq(#(g.state.discards[1] or {}), 1, "timeout discard landed in seat 1 river")
+  check(math.abs(ses.thinkClock.pools[1]) < 1e-6, "exhausted pool stays zero after timeout discard", tostring(ses.thinkClock.pools[1]))
+end
+
+print("== per-seat claim deadlines follow each seat's own remaining long pool ==")
+do
+  local t = 80500
+  ses.room.localPractice = false
+  ses.room.members = { "你", "队友乙", "__bot_bailu", "__bot_xuanshuang" }
+  ses.room.hostId = "你"; ses.room.status = "playing"; ses.mySeat = 1
+  ses.autoSeats = { [3] = true, [4] = true }; ses.gameId = "GHOSTMULTI"; ses.seq = 1
+  local p = { kind = "pon", from = 4, tile = cid(5, 1), waiting = { 1, 2 }, responses = {}, actions = { [1] = { { type = "pass" } }, [2] = { { type = "pass" } } } }
+  ses.game = { state = { phase = "claim", handSerial = 1, claimSerial = 9, pending = p } }
+  ses.thinkClock = ns.ThinkClock.new()
+  ses.thinkClock:Update("GHOSTMULTI:1", {}, t)
+  ses.thinkClock.pools[1] = 0
+  ses.thinkClock.pools[2] = 7
+  ses:PurgeHostTimers(); ses:_OnHostStateChanged(t)
+  check(math.abs((ses.claimDeadlines[1] or -1) - (t + 5.0)) < 1e-6, "claim seat 1 (pool 0) gets a 5s short-only deadline", tostring(ses.claimDeadlines[1]))
+  check(math.abs((ses.claimDeadlines[2] or -1) - (t + 12.0)) < 1e-6, "claim seat 2 (7s long left) gets a 12s deadline", tostring(ses.claimDeadlines[2]))
+  check(math.abs((ses.claimDeadline or -1) - (t + 12.0)) < 1e-6, "legacy claimDeadline is the latest human deadline", tostring(ses.claimDeadline))
+  check(ses.claimDeadlines[3] == nil and ses.claimDeadlines[4] == nil, "auto seats do not get human claim deadlines")
+  p.responses[1] = { type = "pass" }
+  ses:_OnHostStateChanged(t + 1.0)
+  check(ses.claimDeadlines[1] == nil, "responded seat 1 has no deadline while seat 2 still deciding")
+  check(math.abs((ses.claimDeadlines[2] or -1) - (t + 12.0)) < 1e-6, "remaining claimer 2 keeps original deadline")
+  check(math.abs(ses.thinkClock.pools[1]) < 1e-6 and math.abs(ses.thinkClock.pools[2] - 7.0) < 1e-6, "responding under short does not consume seat 2's long pool", tostring(ses.thinkClock.pools[1]) .. "/" .. tostring(ses.thinkClock.pools[2]))
+end
+
+print("== claim window after pool exhaustion: host auto-passes claimant at 5s short deadline ==")
+do
+  local t = 81000; UI.time = t
+  ses.room.localPractice = true
+  ses.room.members = { "你", "__bot_qinglan", "__bot_bailu", "__bot_xuanshuang" }
+  ses.room.hostId = "你"; ses.room.status = "playing"; ses.mySeat = 1
+  ses.autoSeats = { [2] = true, [3] = true, [4] = true }
+  local hand1 = { cid(2, 1), cid(3, 1), cid(4, 1), cid(6, 1), cid(7, 1), cid(8, 1), cid(11, 1), cid(12, 1), cid(13, 1), cid(20, 1), cid(21, 1), cid(22, 1), cid(5, 2) }
+  Hand.sortHand(hand1)
+  local claimed = cid(5, 1)
+  local f = fillerHand()
+  local h4 = Util.arrayCopy(f); h4[#h4 + 1] = claimed
+  local g = Game.new(990003, ses.room.members, rules)
+  setupState(g, {
+    phase = "discard", turnSeat = 4, drawnTile = claimed,
+    hands = { hand1, Util.arrayCopy(f), Util.arrayCopy(f), h4 },
+    liveWall = dummyWall(20, 31), deadWall = makeDead(), doraIndicators = { cid(4, 1) },
+  })
+  g.state.handSerial = 1
+  local ok, err = g:apply(4, { type = "discard", tile = claimed })
+  check(ok and g.state.phase == "claim" and g.state.pending ~= nil, "claim timeout setup: seat 4 discard opens call window", tostring(err) .. " phase=" .. tostring(g.state.phase))
+  local p = g.state.pending
+  check(p and p.waiting and p.waiting[1] == 1, "claim timeout setup: human seat 1 is the only waiting caller")
+  ses.game = g; ses.gameId = "GHOSTCLAIM"; ses.seq = 1; ses.actionLog = ""
+  ses.thinkClock = ns.ThinkClock.new()
+  ses.thinkClock:Update("GHOSTCLAIM:1", {}, t)
+  ses.thinkClock.pools[1] = 0
+  ses:PurgeHostTimers(); ses:_OnHostStateChanged(t)
+  check(math.abs((ses.claimDeadlines[1] or -1) - (t + 5.0)) < 1e-6, "exhausted claim deadline is exactly 5s", tostring(ses.claimDeadlines[1]))
+  local seq0 = ses.seq
+  UI.time = t + 4.99; ses:_HostTick(UI.time)
+  check(ses.seq == seq0 and g.state.phase == "claim" and not p.responses[1], "exhausted claimant is not auto-passed before the 5s short window ends")
+  UI.time = t + 5.0; ses:_HostTick(UI.time)
+  check(ses.seq > seq0, "at t+5.0 host auto-passes the exhausted claimant", tostring(ses.seq) .. " vs " .. tostring(seq0))
+  check(p.responses[1] == "pass" or g.state.pending ~= p or g.state.phase ~= "claim", "claim timeout recorded a pass for seat 1", tostring(p.responses and p.responses[1]))
 end
 
 print(string.format("CLAIM+CLOCK UI: %d passed, %d failed", passed, failed))

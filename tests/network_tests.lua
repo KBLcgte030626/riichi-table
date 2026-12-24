@@ -4,7 +4,7 @@ if arg and arg[0] then root = arg[0]:match("^(.*)/tests/[^/]+$") or "." end
 local ns = {}
 local function load(f) assert(loadfile(root .. "/RiichiTable/" .. f))("RiichiTable", ns) end
 load("Core/Util.lua"); load("Core/Constants.lua"); load("Core/Hand.lua"); load("Core/Scoring.lua"); load("Core/Game.lua"); load("Core/AI.lua")
-load("Net/Protocol.lua"); load("Net/Comm.lua"); load("Net/Session.lua")
+load("Core/ThinkClock.lua"); load("Net/Protocol.lua"); load("Net/Comm.lua"); load("Net/Session.lua")
 local Protocol, Comm, Session, Util, Game, AI, NS = ns.Protocol, ns.Comm, ns.Session, ns.Util, ns.Game, ns.AI, ns
 
 local passed, failed = 0, 0

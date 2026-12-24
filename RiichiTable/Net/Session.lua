@@ -1,6 +1,7 @@
 -- Riichi Table - lobby, host-authoritative network session, sync and local practice (pure logic)
 local addonName, NS = ...
 local Util, Protocol, Game, AI = NS.Util, NS.Protocol, NS.Game, NS.AI
+local ThinkClock = NS.ThinkClock
 local Sound = NS.Sound -- optional pure cue engine (loaded before Session in the TOC)
 local Session = {}
 Session.__index = Session
@@ -79,6 +80,10 @@ function Session.new(env)
   self.pendingKey = nil
   self.pendingCreatedAt = nil
   self.claimDeadline = nil
+  self.claimDeadlines = {}
+  self.turnDeadline = nil
+  -- Per-hand consideration clock: 5 s short per decision + a 20 s long pool per seat.
+  self.thinkClock = ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
   self.aiClaimAt = {}
   self.aiDiscardAt = nil
   self.autoAdvanceAt = nil
@@ -235,7 +240,7 @@ function Session:DiscardPauseDelay()
 end
 
 function Session:PurgeHostTimers()
-  self.pendingKey = nil; self.pendingCreatedAt = nil; self.claimDeadline = nil
+  self.pendingKey = nil; self.pendingCreatedAt = nil; self.claimDeadline = nil; self.claimDeadlines = {}
   self.aiClaimAt = {}; self.aiDiscardAt = nil; self.turnDeadline = nil; self.autoAdvanceAt = nil; self.handEndKey = nil
   self.discardPauseKey = nil; self.discardPauseAt = nil; self.discardPauseUntil = nil
 end
@@ -569,15 +574,37 @@ end
 function Session:_OnHostStateChanged(now)
   if not self.game or not self.room then self:PurgeHostTimers(); return end
   local st = self.game.state
+  now = now or self:Now()
   if not self.autoSeats then self.autoSeats = {} end
   local function isAuto(seat) return self.autoSeats[seat] == true end
+  local clock = self.thinkClock
+  local handKey = tostring(self.gameId or "") .. ":" .. tostring(st.handSerial or 0)
+  local active = {}
+  if st.phase == "discard" and st.turnSeat then
+    local s = st.turnSeat
+    if not isAuto(s) then
+      local ds = st.discards[s] or {}
+      local key = "d:" .. tostring(st.handSerial or 0) .. ":" .. tostring(s) .. ":" .. tostring(#(st.liveWall or {})) .. ":" .. tostring(st.drawnTile or "-") .. ":" .. tostring(#ds)
+      active[s] = { key = key, kind = "discard" }
+    end
+  elseif st.phase == "claim" and st.pending then
+    local p = st.pending
+    local key = "c:" .. tostring(st.claimSerial) .. ":" .. tostring(p.kind) .. ":" .. tostring(p.from) .. ":" .. tostring(p.tile)
+    for i = 1, #(p.waiting or {}) do
+      local s = p.waiting[i]
+      if not isAuto(s) and not (p.responses and p.responses[s]) then active[s] = { key = key, kind = "claim" } end
+    end
+  end
+  local _, entries = clock:Update(handKey, active, now)
+  self.claimDeadlines = {}
+  self.turnDeadline = nil
   if st.phase ~= "discardPause" then
     self.discardPauseKey = nil; self.discardPauseAt = nil; self.discardPauseUntil = nil
   end
   if st.phase == "discardPause" and st.discardPause then
     local dp = st.discardPause
     self.pendingKey = nil; self.pendingCreatedAt = nil; self.claimDeadline = nil; self.aiClaimAt = {}
-    self.aiDiscardAt = nil; self.turnDeadline = nil; self.autoAdvanceAt = nil; self.handEndKey = nil
+    self.aiDiscardAt = nil; self.autoAdvanceAt = nil; self.handEndKey = nil
     local key = tostring(st.handSerial or 0) .. ":" .. tostring(dp.from) .. ":" .. tostring(dp.tile) .. ":" .. tostring(#(st.discards[dp.from] or {}))
     if key ~= self.discardPauseKey then
       self.discardPauseKey = key
@@ -590,26 +617,38 @@ function Session:_OnHostStateChanged(now)
     if key ~= self.pendingKey then
       self.pendingKey = key
       self.pendingCreatedAt = now
-      self.claimDeadline = now + NS.CLAIM_TIMEOUT
       self.aiClaimAt = {}
-      for i = 1, #p.waiting do
-        local s = p.waiting[i]
-        if isAuto(s) then self.aiClaimAt[s] = now + 0.35 + 0.15 * (s - 1) end
+    end
+    for i = 1, #p.waiting do
+      local s = p.waiting[i]
+      if p.responses and p.responses[s] then
+        -- already answered: no active clock
+      elseif isAuto(s) then
+        self.aiClaimAt[s] = self.aiClaimAt[s] or (now + 0.35 + 0.15 * (s - 1))
+      else
+        self.aiClaimAt[s] = nil
+        local e = entries[s]
+        if e then self.claimDeadlines[s] = e.deadline end
       end
     end
-    self.aiDiscardAt = nil; self.turnDeadline = nil; self.autoAdvanceAt = nil; self.handEndKey = nil
+    local maxD
+    for _, d in pairs(self.claimDeadlines) do if not maxD or d > maxD then maxD = d end end
+    self.claimDeadline = maxD
+    self.aiDiscardAt = nil; self.autoAdvanceAt = nil; self.handEndKey = nil
   elseif st.phase == "discard" then
     self.pendingKey = nil; self.pendingCreatedAt = nil; self.claimDeadline = nil; self.aiClaimAt = {}
     self.autoAdvanceAt = nil; self.handEndKey = nil
-    -- Only a fresh discard turn starts a new 5 s + 20 s human clock. If the same
-    -- seat keeps the turn (e.g. another action?) the deadline below stays.
-    if isAuto(st.turnSeat) then
+    local s = st.turnSeat
+    if isAuto(s) then
       self.aiDiscardAt = now + 0.55; self.turnDeadline = nil
     else
-      self.aiDiscardAt = nil; self.turnDeadline = now + NS.THINK_TOTAL_TIME
+      self.aiDiscardAt = nil
+      local e = entries[s]
+      -- 5 s short each decision + only this hand's remaining long pool.
+      self.turnDeadline = e and e.deadline or (now + clock.short + (clock.pools[s] or 0))
     end
   elseif st.phase == "handEnd" then
-    self.pendingKey = nil; self.pendingCreatedAt = nil; self.claimDeadline = nil; self.aiClaimAt = {}; self.aiDiscardAt = nil; self.turnDeadline = nil
+    self.pendingKey = nil; self.pendingCreatedAt = nil; self.claimDeadline = nil; self.aiClaimAt = {}; self.aiDiscardAt = nil
     local key = tostring(st.handSerial) .. ":" .. tostring(st.handResult and st.handResult.type or "") .. ":" .. tostring(st.honba)
     if key ~= self.handEndKey then
       self.handEndKey = key
@@ -618,7 +657,7 @@ function Session:_OnHostStateChanged(now)
     end
   else
     self.pendingKey = nil; self.pendingCreatedAt = nil; self.claimDeadline = nil; self.aiClaimAt = {}
-    self.aiDiscardAt = nil; self.turnDeadline = nil; self.autoAdvanceAt = nil; self.handEndKey = nil
+    self.aiDiscardAt = nil; self.autoAdvanceAt = nil; self.handEndKey = nil
   end
 end
 
@@ -665,12 +704,15 @@ function Session:_HostTick(now)
         return
       end
     end
-    if st.phase == "claim" and st.pending == p and self.claimDeadline and now >= self.claimDeadline then
+    if st.phase == "claim" and st.pending == p then
       for i = 1, #p.waiting do
         local s = p.waiting[i]
         if not p.responses[s] then
-          self:_HostApply(s, { type = "pass" }, "timeout", now)
-          return
+          local deadline = self.claimDeadlines and self.claimDeadlines[s]
+          if deadline and now >= deadline then
+            self:_HostApply(s, { type = "pass" }, "timeout", now)
+            return
+          end
         end
       end
     end
@@ -1239,6 +1281,9 @@ function Session:_AttemptTakeover(now)
     self:_MarkBotSeatsAuto()
     self.lastAbsentCheck = 0
     self:PurgeHostTimers()
+    -- A promoted host cannot know earlier clients' per-hand long usage; restart the
+    -- long pool for this hand so the new scheduler never shortens decisions unfairly.
+    self.thinkClock = ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
     self.sync.inProgressUntil = 0
     self:_SendGroup("G|" .. room.roomId .. "|" .. tostring(room.epoch) .. "|" .. Util.urlEncode(self.myId), 0)
     self:_BroadcastLobby(0)

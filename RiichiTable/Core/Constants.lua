@@ -1,7 +1,7 @@
 -- Riichi Table - tile and rule constants
 local addonName, NS = ...
 
-NS.VERSION = "1.1.0"
+NS.VERSION = "1.1.1"
 NS.ADDON_NAME = "RiichiTable"
 NS.PROTOCOL_PREFIX = "RCTMJ"
 NS.PROTOCOL_VERSION = 1
@@ -57,14 +57,17 @@ NS.DEFAULT_RULES = {
   startScore = 25000,
 }
 
--- Human decision clock for BOTH discard turns and call (chi/pon/kan/ron) windows:
--- 5 s short consideration, then a 20 s long consideration, then automatic timeout
--- (discard the tile just drawn / pass the call). Bots and disconnected auto seats
--- keep their quick AI timers and do not use this 5 + 20 clock.
+-- Human decision clock for BOTH discard turns and call (chi/pon/kan/ron) windows.
+-- Every decision first has a fresh 5 s short consideration window. The 20 s long
+-- consideration allowance is a PER-HAND pool shared by all of that seat's
+-- decisions in the hand: only time used beyond the fresh short window is charged
+-- to it, unused time carries to later turns/calls, and once exhausted later
+-- decisions have only the 5 s short window. A new deal restores the 20 s pool.
+-- Bots and disconnected auto seats keep their quick AI timers instead.
 NS.SHORT_THINK_TIME = 5.0
 NS.LONG_THINK_TIME = 20.0
-NS.THINK_TOTAL_TIME = NS.SHORT_THINK_TIME + NS.LONG_THINK_TIME
-NS.CLAIM_TIMEOUT = NS.THINK_TOTAL_TIME
+NS.THINK_TOTAL_TIME = NS.SHORT_THINK_TIME + NS.LONG_THINK_TIME -- full-pool single-decision budget
+NS.CLAIM_TIMEOUT = NS.THINK_TOTAL_TIME -- legacy name / full-pool claim budget
 NS.AUTO_ADVANCE_DELAY = 9.0
 NS.PRACTICE_AUTO_ADVANCE_DELAY = 6.0
 NS.HEARTBEAT_INTERVAL = 2.5

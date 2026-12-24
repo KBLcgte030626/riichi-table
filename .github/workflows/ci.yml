@@ -39,6 +39,7 @@ jobs:
           lua5.4 tests/ui_exit_test.lua
           lua5.4 tests/ui_botfill_test.lua
           lua5.4 tests/ui_claim_clock_test.lua
+          lua5.4 tests/ui_river_test.lua
           lua5.4 tests/ui_flow.lua
 
       - name: Package installable zip

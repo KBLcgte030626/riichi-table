@@ -3,7 +3,7 @@
 > 在《魔兽世界》里和同一小队 / 团队的队友围一桌，打完整的四人对局日本立直麻将（日麻）。支持 **WoW Forever 1.60.1**，也附带正式服 12.x 的 Interface 声明。
 
 [![License: MIT (code)](https://img.shields.io/badge/license-MIT%20(code)-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.1.0-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.1.1-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
 
 **下载：** [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) · [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) · [问题反馈](https://github.com/KBLcgte030626/riichi-table/issues)
 
@@ -17,7 +17,7 @@
 - **联机**：用 WoW 原生插件消息在大厅组队、邀请、入座、观战；房主权威同步、断线重连、房主掉线自动接管、掉线 / 离开座位电脑托管。无需外部服务器。
 - **机器人补位**：人少也能开局。房主在大厅开启「机器人补位」，开局时空位由电脑牌友补齐；其余队友仍可照常加入。
 - **单机练习**：无需组队，随时和 3 名电脑牌友打东风战。
-- **清楚好读的界面**：大牌面、宝牌角标、大号浮动操作台、5 秒短考 + 20 秒长考、大号鸣牌牌型组合卡；右上角可调界面缩放，玩法页附 **役种一览** 完整牌型图鉴。
+- **清楚好读的界面**：大牌面、宝牌角标、大号浮动操作台、5 秒短考 + 本局共享 20 秒长考、左下大号计时与侧向双列牌河、大号鸣牌牌型组合卡；右上角可调界面缩放，玩法页附 **役种一览** 完整牌型图鉴。
 
 ## 下载与安装
 
@@ -30,7 +30,7 @@
 
 ### 方式二：GitHub Releases
 
-1. 到 [Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) 下载 `RiichiTable-v1.1.0.zip`。
+1. 到 [Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) 下载 `RiichiTable-v1.1.1.zip`。
 2. 解压到客户端的 `Interface/AddOns/` 目录，使最终路径为：
    `.../Interface/AddOns/RiichiTable/RiichiTable.toc`
    （Forever 客户端一般是 `World of Warcraft/_forever_/Interface/AddOns/`）
@@ -46,8 +46,9 @@
 - **途中流局**：九种九牌（首巡 9 种以上幺九，操作台出现「九种九牌」按钮）、四风连打、四家立直、四杠散了。途中流局不付听牌料、点数不变，庄家连庄且本场 +1，立直供托保留。四杠全由同一人开出时可继续至四杠子；第四杠的岭上自摸 / 荣和优先，第四杠舍牌只可被荣和；若无人荣和则四杠散了。
 - **役种一览**：玩法面板底部「役种一览」（或 `/mj yaku`）打开 11 页图鉴，共 41 项，含文字说明、番数 / 副露降番与实际牌张拼出的完整牌型示例（含 15～18 张的杠牌型），支持上一页 / 下一页循环翻页。
 - **大号浮动操作台**：自摸、立直 / 取消立直、暗杠、加杠、荣和、碰、明杠、吃、跳过都在手牌上方空白处的操作台里，按钮高 56–64px；1–2 个选择时停在右下空白区不挡牌河，3 个以上自动展开宽台。鸣牌选项直接画出实际牌张组合。
+- **侧向牌河**：上家与下家（左、右两侧）的牌河按侧向视角分成两列，每列最多 6 张并自下而上补牌；不足 6 张的短列和较短的第二列都底部对齐，最新舍牌始终落在底部，便于核对出牌顺序。左右牌河互为镜像；自己与对家仍为横向牌河。
 - **清晰牌面**：加粗放大的牌面与宝牌金色「宝」角标；红五同时保留「赤」印。
-- **5 秒短考 + 20 秒长考**：人类出牌与鸣牌响应每次合计 25 秒；短考用完进入长考，超时自动摸切 / 跳过。只有自己的未处理鸣牌选择才显示倒计时。
+- **5 秒短考 + 本局共享 20 秒长考**：每次出牌或鸣牌决策先有全新的 5 秒短考；长考 20 秒是**本局总计**，只在超过短考后按实际用时扣减。没用完的额度会带到下一回合 / 下一次鸣牌，前面用掉的时间不会每轮恢复；20 秒用完后，本局后续决策只剩 5 秒短考，直到下一局重新发牌恢复 20 秒。超时自动摸切 / 跳过。剩余时间显示在牌桌左下方的大号计时卡中（宽操作台展开时显示在操作台左侧），只有自己的未处理鸣牌选择才显示鸣牌倒计时。
 - **联机防局外信息**：其他玩家遇到吃 / 碰 / 杠 / 荣和选择时，不显示「等待其他玩家 / 等待电脑 / 鸣牌中 / 响应中」，其他人也看不到鸣牌倒计时。联机对局中每次打出牌后先随机等待 1–3 秒再揭晓结果，单看弃牌后的停顿无法判断是否有人可鸣牌；思考钟从揭晓时才开始。（单机练习不加这 1–3 秒等待。）
 - **随机种子与发牌**：每场开局用客户端多源熵（高精度时间、系统 / 本地 / 服务器时间、角色 GUID、服务器名、随机数及滚动计数）混合生成 1～2147483646 的新种子；首任庄家与 Fisher–Yates 洗牌均为无偏拒绝采样，不再只用时间或简单取模。种子仍随开局广播，同局客户端可从种子完整复现以校验；受插件环境所限不是 OS 级密码学随机，也不能防止恶意房主。/mj seed 可查看当前牌谱种子。
 - **轻木出牌音效**：每次有人打出牌（包括电脑牌友）会播放一声轻木点击声，走客户端音效音量；可在「玩法」底部按钮或 `/mj sound` 开关。
@@ -116,4 +117,4 @@ GitHub Actions 会在 push / PR 时运行完整测试，并在推送 `v*` 标签
 
 ## English quick start
 
-**Riichi Table** is a full four-player Japanese riichi mahjong addon for World of Warcraft (WoW Forever 1.60.1; TOC also lists Retail 12.x interfaces). Download the zip from [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) or [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest), extract it so that `Interface/AddOns/RiichiTable/RiichiTable.toc` exists, enable the addon, and type `/mj`. Code is MIT; tile/table art is provided by the project owner and is not MIT (see [NOTICE.md](NOTICE.md)); fonts are OFL 1.1. The discard click sound is "UI Click Soft Wood V04" by zenosounds under CC BY 4.0 (attribution in `Media/Sounds/CREDITS.txt`). Japanese call voices (chi/pon/kan/riichi/ron/tsumo) are synthesized with VOICEVOX; required credits for 玄野武宏, 雀松朱司, 白上虎太郎, 四国めたん, 九州そら, 中国うさぎ, 東北ずん子 and ずんだもん, plus terms links, are in `Media/Sounds/VOICE_CREDITS.txt` and `Media/Sounds/VOICEVOX_MODEL_TERMS.txt`. Use `/mj sound` and `/mj voice` (or the help-panel footer buttons) to toggle sounds/voices; `/mj voice test` previews a call. In the default `/mj voice auto` mode the addon reads each seated character's public race and sex (UnitRace/UnitSex for party or raid members) to select a fitting voice from the 26-race style table in `docs/VOICES.md`; it falls back to seat rotation when that info is unavailable. Manual `/mj voice ensemble`, `/mj voice 1`–`8` and `/mj voice off` override it. This is original VOICEVOX style matching, not an official Blizzard race voice. New in 1.1.0: multi-source entropy seeding with unbiased shuffle/dealer selection, top-right UI zoom (60–150%, resolution-capped), nine-terminals / four-winds / four-riichi / four-kan abortive draws, double and stacked yakuman, and an 11-page 41-entry illustrated yaku encyclopedia (`/mj yaku` or the 役种一览 help button). Preview images are offline simulated UI renders, not in-game screenshots. Full English description and changelog are in [docs/CURSEFORGE.md](docs/CURSEFORGE.md).
+**Riichi Table** is a full four-player Japanese riichi mahjong addon for World of Warcraft (WoW Forever 1.60.1; TOC also lists Retail 12.x interfaces). Download the zip from [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) or [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest), extract it so that `Interface/AddOns/RiichiTable/RiichiTable.toc` exists, enable the addon, and type `/mj`. Code is MIT; tile/table art is provided by the project owner and is not MIT (see [NOTICE.md](NOTICE.md)); fonts are OFL 1.1. The discard click sound is "UI Click Soft Wood V04" by zenosounds under CC BY 4.0 (attribution in `Media/Sounds/CREDITS.txt`). Japanese call voices (chi/pon/kan/riichi/ron/tsumo) are synthesized with VOICEVOX; required credits for 玄野武宏, 雀松朱司, 白上虎太郎, 四国めたん, 九州そら, 中国うさぎ, 東北ずん子 and ずんだもん, plus terms links, are in `Media/Sounds/VOICE_CREDITS.txt` and `Media/Sounds/VOICEVOX_MODEL_TERMS.txt`. Use `/mj sound` and `/mj voice` (or the help-panel footer buttons) to toggle sounds/voices; `/mj voice test` previews a call. In the default `/mj voice auto` mode the addon reads each seated character's public race and sex (UnitRace/UnitSex for party or raid members) to select a fitting voice from the 26-race style table in `docs/VOICES.md`; it falls back to seat rotation when that info is unavailable. Manual `/mj voice ensemble`, `/mj voice 1`–`8` and `/mj voice off` override it. This is original VOICEVOX style matching, not an official Blizzard race voice. 1.1.0 added multi-source entropy seeding with unbiased shuffle/dealer selection, top-right UI zoom (60–150%, resolution-capped), nine-terminals / four-winds / four-riichi / four-kan abortive draws, double and stacked yakuman, and an 11-page 41-entry illustrated yaku encyclopedia (`/mj yaku` or the 役种一览 help button). 1.1.1 fixes the consideration clock so the 20-second long allowance is a per-hand total shared across a player's turn and call decisions (time used beyond each fresh 5-second short window is deducted; once spent, later decisions have only the 5-second short clock until the next deal). It also moves the enlarged remaining-time display to a prominent lower-left card (and to the left end of the wide dock), and lays both side neighbours' rivers in a mirrored, bottom-up two-column side view. Preview images are offline simulated UI renders, not in-game screenshots. Full English description and changelog are in [docs/CURSEFORGE.md](docs/CURSEFORGE.md).

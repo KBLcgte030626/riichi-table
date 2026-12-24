@@ -4,7 +4,7 @@ if arg and arg[0] then root = arg[0]:match("^(.*)/tests/[^/]+$") or "." end
 local ns = {}
 local function load(f) assert(loadfile(root .. "/RiichiTable/" .. f))("RiichiTable", ns) end
 for _, f in ipairs({
-  "Core/Util.lua", "Core/Constants.lua", "Core/Sound.lua", "Core/Hand.lua", "Core/Scoring.lua", "Core/Game.lua", "Core/AI.lua",
+  "Core/Util.lua", "Core/Constants.lua", "Core/ThinkClock.lua", "Core/Sound.lua", "Core/Hand.lua", "Core/Scoring.lua", "Core/Game.lua", "Core/AI.lua",
   "Net/Protocol.lua", "Net/Comm.lua", "Net/Session.lua",
   "UI/Theme.lua", "UI/Widgets.lua", "UI/Table.lua", "UI/Result.lua", "UI/Lobby.lua", "UI/Yaku.lua", "UI/App.lua",
 }) do load(f) end
@@ -426,9 +426,13 @@ do
   Hand.sortHand(H2); Hand.sortHand(H3); Hand.sortHand(H4)
   local M4 = { { kind = "pon", tiles = { cid(33, 1), cid(33, 2), cid(33, 3) }, tile = cid(33, 1), calledBy = cid(33, 1), from = 3 } }
   local D1 = { makeDiscard(cid(1, 3)), makeDiscard(cid(17, 1)), makeDiscard(cid(28, 1)), makeDiscard(cid(27, 4)) }
-  local D2 = { makeDiscard(cid(3, 4)), makeDiscard(cid(30, 2)), makeDiscard(cid(10, 2)), makeDiscard(cid(15, 2)), makeDiscard(cid(27, 2)) }
+  -- 11 discards each for the two side neighbours so the preview shows the full
+  -- two-column, bottom-up, bottom-aligned sideways rivers (6 + 5 tiles).
+  local D2 = { makeDiscard(cid(3, 4)), makeDiscard(cid(30, 2)), makeDiscard(cid(10, 2)), makeDiscard(cid(15, 2)), makeDiscard(cid(27, 2)),
+    makeDiscard(cid(6, 4)), makeDiscard(cid(16, 1)), makeDiscard(cid(19, 1)), makeDiscard(cid(24, 2)), makeDiscard(cid(33, 4)), makeDiscard(cid(34, 1)) }
   local D3 = { makeDiscard(cid(2, 2)), makeDiscard(cid(8, 2)), makeDiscard(cid(12, 2)), makeDiscard(cid(29, 2), true), makeDiscard(cid(22, 2)), makeDiscard(cid(32, 2)) }
-  local D4 = { makeDiscard(cid(7, 4)), makeDiscard(cid(13, 4)), makeDiscard(cid(19, 2)), makeDiscard(cid(26, 4)), makeDiscard(cid(31, 4)) }
+  local D4 = { makeDiscard(cid(7, 4)), makeDiscard(cid(13, 4)), makeDiscard(cid(19, 2)), makeDiscard(cid(26, 4)), makeDiscard(cid(31, 4)),
+    makeDiscard(cid(3, 2)), makeDiscard(cid(4, 2)), makeDiscard(cid(12, 4)), makeDiscard(cid(18, 2)), makeDiscard(cid(21, 2)), makeDiscard(cid(28, 2)) }
   setupState(g, {
     hands = { H_ME, H2, H3, H4 }, melds = { {}, {}, {}, M4 }, discards = { D1, D2, D3, D4 },
     liveWall = dummyWall(46, 31), deadWall = { cid(31, 1), cid(31, 2), cid(31, 3), cid(31, 4), cid(4, 4), cid(25, 2), cid(30, 1), cid(30, 2), cid(30, 3), cid(30, 4), cid(30, 1), cid(30, 2), cid(30, 3), cid(30, 4) },

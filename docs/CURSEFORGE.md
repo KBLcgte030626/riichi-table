@@ -1,4 +1,4 @@
-# CurseForge submission sheet — Riichi Table 1.1.0
+# CurseForge submission sheet — Riichi Table 1.1.1
 
 CurseForge requires **English** for project names and descriptions. Paste the English text below into the project setup form. The Chinese explanations on this page are for you only and are placed after the copy-paste blocks.
 
@@ -18,7 +18,7 @@ CurseForge requires **English** for project names and descriptions. Paste the En
 | Logo | `docs/curseforge-logo.png` (512×512) |
 | Game versions on first file | **WoW Forever 1.60.1** (required); optionally the Retail 12.x versions listed in the TOC. Do not select Classic / Wrath / Titan versions. |
 | Release type | Release |
-| File to upload | `RiichiTable-v1.1.0.zip` from the GitHub Release |
+| File to upload | `RiichiTable-v1.1.1.zip` from the GitHub Release |
 | Source / GitHub | `https://github.com/<your-GitHub-username>/riichi-table` |
 
 ### Screenshots to upload
@@ -42,7 +42,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 **Riichi Table** is a complete four-player Japanese riichi mahjong addon for *World of Warcraft*. Gather friends from the same party or raid around a private table, or practise solo against three computer opponents. Everything runs inside the addon using native WoW addon messages — there is no external server, account or library dependency.
 
-> **Status:** Riichi Table 1.1.0 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment). Live-client verification on WoW Forever 1.60.1 is still pending / ongoing, so please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
+> **Status:** Riichi Table 1.1.1 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment). Live-client verification on WoW Forever 1.60.1 is ongoing: 1.1.1 addresses timer and layout feedback from live testing, and real-client rendering / timing should still be confirmed. Please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
 
 ## Features
 
@@ -51,9 +51,11 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 - **Double and stacked yakuman** — 大四喜, 四暗刻单骑, 纯正九莲宝灯 and 国士无双十三面 each count as double yakuman; multiple yakuman add their multipliers (e.g. 大四喜 + 字一色 + 四暗刻单骑 = 5x yakuman, 160,000 ron for a non-dealer). Kazoe yakuman (13+ han) stays single. Regular yakuman not listed above count single (大三元, 小四喜, 字一色, 清老头, 绿一色, 四暗刻 non-tanki, 九莲宝灯 non-pure, 国士无双 single-wait, 四杠子, 天和, 地和). Head-bump (头跳) is kept; nagashi mangan, kiriage mangan and triple-ron abort are not used.
 - **Play with friends** — create a room, share it with your party / raid, take seats or spectate. The host is authoritative; host migration, reconnection sync, disconnect auto-play and bot-fill for empty seats are built in. All seated players need the addon; spectators only see public information.
 - **Practice and bot fill** — start solo practice instantly against three AI players, or fill empty online seats with bot players at game start.
-- **All calls in a large floating action dock** — self-draw, riichi / cancel riichi, closed kan, added kan, ron, pon, open kan, each possible chi sequence and pass are presented as large buttons or real tile-combination cards above your hand. One or two choices sit in a compact panel in the lower-right blank felt without covering the discard river; three or more expand into a wide dock. The five-second short + twenty-second long consideration clocks live inside the dock.
+- **All calls in a large floating action dock** — self-draw, riichi / cancel riichi, closed kan, added kan, ron, pon, open kan, each possible chi sequence and pass are presented as large buttons or real tile-combination cards above your hand. One or two choices sit in a compact panel in the lower-right blank felt without covering the discard river; three or more expand into a wide dock.
+- **Per-hand shared long consideration + prominent left-side countdown** — every human discard or call decision starts with a fresh 5-second short consideration window. The 20-second long allowance is a **per-hand total** for each seat, shared across all of that seat's turns and call responses: only time spent after the 5-second short window is deducted, unused allowance carries over, and once 20 seconds have been used later decisions in that hand have only the 5-second short window until the next hand is dealt and the pool resets to 20 seconds. The remaining-time display is a large 24 px bold, left-aligned dark gold-edged card on the lower-left felt above your player panel; when a wide dock is open the countdown moves to the left end inside the dock. Short = cream, long = orange, expired = red. The random post-discard reveal pause does not consume anyone's clock.
+- **Sideways neighbour rivers** — the left and right opponents' discard rivers use two columns of up to six tiles, filled bottom-up in the outer column first, with any partial second column bottom-aligned. For example, 11 discards read as a full 6-tile column plus 5 tiles aligned at the bottom, so discards 7–11 continue beside discard 6 instead of jumping to the top of a new column. The two sides mirror each other; your own and the opposite player's rivers remain horizontal.
 - **Readable tiles and dora markers** — bold, enlarged tile faces on a custom table, with a gold "宝" corner badge on every tile that counts as dora (dora, red fives and ura dora on a riichi win). Red fives also keep their red seal.
-- **Private call decisions** — other players' call choices no longer show "waiting for other players", "calling", or a countdown. In online games every discard is followed by a host-timed random 1–3 second pause before the call window or the next draw is revealed, so the pause itself does not tell observers whether anyone could call. The 25-second consideration clock only starts after that reveal and is shown only to the player who actually has a call choice.
+- **Private call decisions** — other players' call choices no longer show "waiting for other players", "calling", or a countdown. In online games every discard is followed by a host-timed random 1–3 second pause before the call window or the next draw is revealed, so the pause itself does not tell observers whether anyone could call. A call's consideration clock starts only after that reveal, is charged to that player's per-hand long allowance, and is shown only to the player who actually has a call choice.
 - **Fresh multi-entropy seeds and unbiased dealing** — every new hand generates a fresh 31-bit seed (1..2147483646) from optional client-side entropy (high-resolution time, system/local/server time, player GUID, realm/name/locale/region/build, `math.random` and a rolling counter) mixed through a text hash and chained Park–Miller rounds. Fisher–Yates shuffling and the random first dealer use rejection sampling instead of modulo so every result is strictly uniform over the stream; deals and the first dealer are no longer clock-only or modulo-biased. The seed is still broadcast with the hand so every client reproduces the same deal for sync/verification; `/mj seed` shows the current seed and hand number. This is well-mixed pseudo-randomness (addon sandbox has no OS CSPRNG), not anti-collusion protection against a malicious host.
 - **Soft wood discard click** — every discard, including computer players' discards, plays a short soft wood click through the SFX channel (respects the game sound-effects volume). Sound is on by default and can be toggled with the 音效 button at the bottom of the help panel or `/mj sound`; `/mj sound test` previews the click.
 - **VOICEVOX Japanese call voices with automatic race + gender casting** — eight original voice presets announce chi (チー), pon (ポン), kan (カン), riichi (リーチ), ron (ロン) and tsumo (ツモ). The default **auto** mode reads the public in-game race and sex of each seated party/raid character (`UnitRace` / `UnitSex`) and chooses a fitting preset from a 26-race style table: for example Human male → bright young man 玄野武宏, Human female → clear woman 四国めたん; Night Elf female → elegant 九州そら; Gnome male → boyish 白上虎太郎; Gnome female → high ずんだもん; Orc male → calm 雀松朱司; Blood Elf female → 九州そら. All mappings are listed in `docs/VOICES.md` in the repository. No extra network message is needed. If race/sex is unavailable (bot/offline/spectator seat, unknown future race, or a restricted secret value), it falls back to seat rotation: Dealer 玄野武宏, South 四国めたん, West 雀松朱司, North 九州そら. You can override auto with `/mj voice ensemble`, `/mj voice 1`–`8`, or `/mj voice off` (keeping the wood click). The voices are synthesized with VOICEVOX and are original style matches — not official or imitation Blizzard race/character or actor voices.
@@ -63,7 +65,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 ## Installation
 
-1. Download `RiichiTable-v1.1.0.zip` from the **Files** tab.
+1. Download `RiichiTable-v1.1.1.zip` from the **Files** tab.
 2. Extract it into your WoW client's `Interface/AddOns/` folder so that the resulting path is:
    `<World of Warcraft>/_forever_/Interface/AddOns/RiichiTable/RiichiTable.toc`
    (For a Retail 12.x client use that client's `Interface/AddOns/` folder.)
@@ -115,7 +117,7 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 - **Multiplayer requires everyone seated at the table to install and enable Riichi Table.** Addon messages cannot be sent in encounters, dungeons, raids, battlegrounds/arenas or other restricted contexts; play from a safe open-world / city area.
 - **Trusted groups only:** the host client is authoritative and there is no central server or anti-cheat. Play with friends you trust. Full game state is synced to seated clients so they can display the table and reconnect. Seeds are broadcast to clients for reproducible sync; the addon cannot detect a host that cherry-picks seeds before broadcasting.
 - **Rules scope:** implemented abortive draws are 九种九牌, 四风连打, 四家立直 and 四杠散了. Head-bump remains in force. Nagashi mangan (流局满贯), kiriage mangan (切上满贯) and triple-ron abort are not used. See `docs/RULES.md` for exact timings and yakuman multipliers.
-- **Discussion of private decisions:** the random post-discard delay hides whether a call is available at the moment of discard and non-claimers see no call UI or clock. If a claim window opens and a human player thinks longer than that short window, the table necessarily waits for their decision.
+- **Discussion of private decisions:** the random post-discard delay hides whether a call is available at the moment of discard and non-claimers see no call UI or clock. If a claim window opens and a human player thinks longer than their fresh 5-second short window, the table waits only within that player's remaining per-hand long allowance; once the allowance is spent, a later call window can last only 5 seconds.
 - **Platform:** interfaces 16001 and 12.x as listed in the TOC. This is a fan-made addon and is not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft is a trademark of Blizzard Entertainment.
 
 ## Credits and license
@@ -129,7 +131,14 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 
 ---
 
-## 3. Changelog for version 1.1.0
+## 3. Changelog for version 1.1.1
+
+### 1.1.1
+
+- **Fixed the long-consideration clock to be a per-hand total:** each human seat now has one 20-second long allowance for the whole hand, shared across all of that seat's discard turns and call windows. Every decision still starts with a fresh 5-second short window; only time beyond that short window is deducted. For example, an 8-second decision uses 3 seconds (17 left), then an 11-second decision uses 6 seconds (11 left); once the 20 seconds are spent, later decisions in that hand get only the 5-second short clock. The full 20 seconds return on the next hand's redeal. Time used does not reset every turn. Auto-seats / bots keep their own quick timers; multiple human claimants each get an independent deadline based on their own pool; host migration starts a fresh pool for the current hand.
+- **Moved and enlarged the remaining-time display:** the 24 px bold, left-aligned countdown card now sits on the lower-left felt above your player panel (with a subtle dark gold-edged background). It stays visible with the compact 1–2 choice dock; with the wide dock, a 24 px bold countdown sits at the left end inside the dock and buttons clear it. Compact docks no longer show a small internal timer; short is cream, long orange, expired red, and an exhausted seat shows `短考 0.0s` rather than a new long phase.
+- **Side-style rivers for left/right neighbours:** both side rivers are two columns of six, filled bottom-up in the outer column first with a partial second column bottom-aligned. Eleven discards therefore show as 6 + 5 aligned at the bottom, with discard 1 at the bottom of the outer column and discard 7 at the bottom of the next column. The two sides mirror each other; horizontal top/bottom rivers are unchanged.
+- Updated the in-game help text, `docs/RULES.md`, tests, and offline preview renders (not in-game screenshots).
 
 ### 1.1.0
 
@@ -183,6 +192,7 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 - 不要直接使用 WoW 客户端原声、角色台词、游戏音乐或模仿特定 WoW 配音演员；本版语音是 VOICEVOX 合成，不是 WoW 原版，也不是暴雪官方种族配音。
 - VOICEVOX 的要求是**保留署名**：项目说明/README/在线 Credits 必须出现 `VOICEVOX:玄野武宏`、`VOICEVOX:雀松朱司`、`VOICEVOX:白上虎太郎`、`VOICEVOX:四国めたん`、`VOICEVOX:九州そら`、`VOICEVOX:中国うさぎ`、`VOICEVOX:東北ずん子`、`VOICEVOX:ずんだもん`；不署名商用在部分条款下需另行付费/申请。`Media/Sounds/VOICE_CREDITS.txt` 与 `VOICEVOX_MODEL_TERMS.txt` 必须随 zip 分发。
 - VirVox（玄野武宏、雀松朱司、白上虎太郎）与ずん子PJ（四国めたん、九州そら、中国うさぎ、東北ずん子、ずんだもん）允许商用/非商用但各有禁止用途（政治/宗教、虚假信息、侵权、名誉损害等）；本项目为免费非政治麻将插件，不要拿语音去制作政治/虚假/侵权内容。青山龍星因商业/事业主事前申请条件未纳入。
+- 1.1.1 修复：长考改为每名真人「本局总计」20 秒共享池（每次决策先有全新 5 秒短考，仅超时部分扣池；用尽后本手只剩 5 秒短考；下一局重新发牌恢复 20 秒，不再每轮恢复）；剩余时间显示改为左下 24px 粗体计时卡，宽操作台时在台内左侧；上家 / 下家牌河改为 2 列×6 自下而上、第二列底部对齐并按左右镜像。
 - 1.1.0 规则：新增九种九牌 / 四风连打 / 四家立直 / 四杠散了；不付听牌料、庄家连庄且本场 +1、供托保留。多倍役满=大四喜、四暗刻单骑、纯正九莲宝灯、国士十三面各双倍并可按倍率叠加；累计役满仍单倍。头跳保留；不设流局满贯、切上满贯、三家和。
 - 随机性：每手用客户端多源熵混出新的 31 位种子，Fisher–Yates 与庄家采用拒绝采样；种子仍随开局广播，客户端可复现校验。插件沙箱无 OS CSPRNG，也防不了恶意房主，别夸大成密码学随机或防作弊。
 - 界面缩放：右上角 − / UI% / +，60–150%，受当前分辨率可容纳上限限制；默认按分辨率自动适配，持久化到 SavedVariables；`DISPLAY_SIZE_CHANGED` / `UI_SCALE_CHANGED` 重新夹紧。实机视觉截断仍需用户测试。

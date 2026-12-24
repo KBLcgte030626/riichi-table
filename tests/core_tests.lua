@@ -3,7 +3,7 @@ local root = "."
 if arg and arg[0] then root = arg[0]:match("^(.*)/tests/[^/]+$") or "." end
 local ns = {}
 local function load(f) assert(loadfile(root .. "/RiichiTable/" .. f))("RiichiTable", ns) end
-load("Core/Util.lua"); load("Core/Constants.lua"); load("Core/Hand.lua"); load("Core/Scoring.lua")
+load("Core/Util.lua"); load("Core/Constants.lua"); load("Core/ThinkClock.lua"); load("Core/Hand.lua"); load("Core/Scoring.lua")
 local Hand, Scoring = ns.Hand, ns.Scoring
 
 local passed, failed = 0, 0
@@ -276,6 +276,75 @@ do
   -- Entropy collector is optional-API safe in pure Lua and contains multiple fields when WoW globals exist.
   local text = Util.entropyText()
   check(type(text) == "string" and #text > 0, "entropyText builds a non-empty fingerprint without WoW globals")
+end
+
+print("== per-hand long consideration pool =")
+do
+  local TC = ns.ThinkClock
+  local clock = TC.new(5.0, 20.0)
+  local pools, entries = clock:Update("G1:1", {}, 0)
+  for s = 1, 4 do eq(pools[s], 20.0, "seat " .. s .. " starts hand with 20s long pool") end
+  -- short-only decision: less than 5s, no long pool consumed
+  pools, entries = clock:Update("G1:1", { [1] = { key = "d1", kind = "discard" } }, 10)
+  local e = entries[1]
+  eq(clock:Read(e, 10), "短考 5.0s", "short starts at 5.0s")
+  local t, ph = clock:Read(e, 14.9); eq(t, "短考 0.1s", "short counts down"); eq(ph, "short", "short phase label")
+  t, ph = clock:Read(e, 15.0); eq(t, "长考 20.0s", "long phase begins at 5s with full pool"); eq(ph, "long", "long phase label")
+  t = clock:Read(e, 20.0); eq(t, "长考 15.0s", "long phase counts down from 20s")
+  pools, entries = clock:Update("G1:1", { [1] = { key = "d2", kind = "discard" } }, 20.0)
+  eq(pools[1], 15.0, "10s decision spent 5s beyond short, leaving 15s long")
+  eq(entries[1].deadline, 40.0, "next decision gets 5s short plus remaining 15s long")
+  eq(clock:Read(entries[1], 20.0), "短考 5.0s", "short window is fresh for next decision")
+  eq(clock:Read(entries[1], 25.0), "长考 15.0s", "next long phase shows carried-over 15s, not a reset 20s")
+  -- Carry across another two decisions, ending in exhaustion.
+  pools, entries = clock:Update("G1:1", { [1] = { key = "d3", kind = "discard" } }, 30.0) -- elapsed10 -> used5
+  eq(pools[1], 10.0, "second long decision leaves 10s"); eq(entries[1].deadline, 45.0, "third decision budget 15s")
+  pools, entries = clock:Update("G1:1", { [1] = { key = "d4", kind = "discard" } }, 38.0) -- elapsed8 -> used3
+  eq(pools[1], 7.0, "third long decision leaves 7s"); eq(entries[1].deadline, 50.0, "fourth decision budget 12s")
+  pools, entries = clock:Update("G1:1", { [1] = { key = "d5", kind = "discard" } }, 45.0) -- elapsed7 -> used2
+  eq(pools[1], 5.0, "fourth long decision leaves 5s"); eq(entries[1].deadline, 55.0, "fifth decision budget 10s")
+  eq(clock:Read(entries[1], 50.0), "长考 5.0s", "fifth decision shows remaining 5s long")
+  pools, entries = clock:Update("G1:1", { [1] = { key = "d6", kind = "discard" } }, 56.0) -- elapsed11 -> used6, clamped
+  eq(pools[1], 0.0, "long pool exhausts to zero and never goes negative")
+  eq(entries[1].deadline, 61.0, "exhausted seat gets only the 5s short window")
+  eq(clock:Read(entries[1], 57.0), "短考 4.0s", "exhausted seat still counts down short")
+  t, ph = clock:Read(entries[1], 61.0); eq(t, "短考 0.0s", "exhausted seat reports 0.0s short, not 长考 0.0s"); eq(ph, "over", "exhausted short expiry is over")
+  t, ph = clock:Read(entries[1], 80.0); eq(t, "短考 0.0s", "over stays short-only"); eq(ph, "over", "over phase stays over")
+  -- Another decision still gets fresh 5s short and no long phase.
+  pools, entries = clock:Update("G1:1", { [1] = { key = "d7", kind = "discard" } }, 70.0)
+  eq(pools[1], 0.0, "pool stays exhausted for rest of hand"); eq(entries[1].deadline, 75.0, "later decision still only 5s")
+  t, ph = clock:Read(entries[1], 72.0); eq(t, "短考 3.0s", "fresh short window after pool exhaustion"); eq(ph, "short", "short phase still active")
+  -- Short decisions (under 5s) never touch the pool.
+  local c2 = TC.new(5.0, 20.0)
+  c2:Update("G2:1", { [1] = { key = "s1", kind = "discard" } }, 0)
+  local p2, e2 = c2:Update("G2:1", { [1] = { key = "s2", kind = "discard" } }, 4.9)
+  eq(p2[1], 20.0, "acting inside short leaves long pool untouched")
+  p2, e2 = c2:Update("G2:1", { [1] = { key = "s3", kind = "discard" } }, 9.8)
+  eq(p2[1], 20.0, "several quick decisions still leave the full long pool")
+  eq(e2[1].deadline, 34.8, "quick seat keeps full 25s decision budget")
+  -- Separate seats and overlapping claim windows.
+  local c3 = TC.new(5.0, 20.0)
+  c3:Update("G3:1", {}, 100)
+  local key = "claim"
+  local p3, e3 = c3:Update("G3:1", { [1] = { key = key, kind = "claim" }, [2] = { key = key, kind = "claim" } }, 100)
+  eq(e3[1].deadline, 125.0, "human claim budget 25s at full pool"); eq(e3[2].deadline, 125.0, "second claimant own 25s budget")
+  p3, e3 = c3:Update("G3:1", { [1] = { key = key, kind = "claim" }, [2] = { key = key, kind = "claim" } }, 104.5)
+  eq(p3[1], 20.0, "claim still under short consumes no long"); eq(p3[2], 20.0, "other claimant also untouched under short")
+  eq(e3[1].deadline, 125.0, "ongoing claim deadline stable across ticks")
+  -- Seat 1 responds at 106 -> charged 1s; seat 2 still waiting unchanged.
+  p3, e3 = c3:Update("G3:1", { [2] = { key = key, kind = "claim" } }, 106.0)
+  eq(p3[1], 19.0, "responded claimant charged only time beyond short"); eq(e3[1], nil, "responded claimant removed from active")
+  eq(p3[2], 20.0, "still-waiting claimant not charged yet"); eq(e3[2].deadline, 125.0, "still-waiting claimant deadline unchanged")
+  p3, e3 = c3:Update("G3:1", {}, 110.0)
+  eq(p3[1], 19.0, "settled seat 1 pool stays"); eq(p3[2], 15.0, "claim resolved by another action charges waiting seat's long time too")
+  -- Other seats are independent; different decision keys and new hand resets.
+  c3:Update("G3:1", { [3] = { key = "d", kind = "discard" } }, 110.0)
+  local p4 = c3:Update("G3:1", {}, 117.0) -- seat 3 decision ends after 7s -> uses 2s long
+  eq(p4[3], 18.0, "another seat has its own independent pool"); eq(p4[1], 19.0, "seat 1 unaffected by seat 3")
+  local p5, e5 = c3:Update("G3:2", { [1] = { key = "newhand", kind = "discard" } }, 200.0)
+  eq(p5[1], 20.0, "new hand resets seat 1 long pool to 20"); eq(p5[3], 20.0, "new hand resets every seat")
+  eq(e5[1].longAtStart, 20.0, "first decision of new hand starts with full long pool"); eq(e5[1].deadline, 225.0, "first decision of new hand gets 25s budget")
+  eq(TC:Read(nil, 0), nil, "no active entry has no countdown text")
 end
 
 print(string.format("\ncore tests: %d passed, %d failed", passed, failed))

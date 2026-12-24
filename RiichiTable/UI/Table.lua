@@ -1,6 +1,7 @@
 -- Riichi Table - in-game table view (tile pool, rivers, players, hand, action bar)
 local addonName, NS = ...
 local Theme, Widgets, Hand, Util, Protocol = NS.Theme, NS.Widgets, NS.Hand, NS.Util, NS.Protocol
+local ThinkClock = NS.ThinkClock
 local TILES = NS.TILES
 local Table = {}
 NS.UI = NS.UI or {}
@@ -13,7 +14,7 @@ local MELD_W, MELD_H, MELD_STEP = 36, 48, 38
 local CLAIM_TILE_W, CLAIM_TILE_H, CLAIM_TILE_STEP = 24, 32, 25
 -- Floating action dock: sits in the open lower-table felt above the hand.
 local DOCK_X, DOCK_Y, DOCK_W, DOCK_H = 8, 468, 1008, 88
-local DOCK_TIMER_W = 150
+local DOCK_TIMER_W = 160
 local ACTION_BUTTON_H = 64
 local CLAIM_BUTTON_H = 66
 -- Compact dock in the guaranteed blank lower-right felt (right of the bottom river,
@@ -62,6 +63,9 @@ end
 function Table:Build(app)
   self.app = app
   self.session = app.session
+  self.thinkClock = ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
+  self.timerKey = nil; self.timerSeenAt = nil; self.timerLongAtStart = nil
+  self.timerActive = false; self.timerKind = nil
   local root = app.root
   local view = CreateFrame("Frame", nil, root)
   view:SetAllPoints(root)
@@ -77,7 +81,6 @@ function Table:Build(app)
   Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 860, 174, 152, 296)
   Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.32, 870, 174, 132, 1)
   Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 14, 562, 286, 38)
-  Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 728, 562, 282, 38)
   -- Centre console background and gold rules
   Theme.Color(view, "BACKGROUND", 0.012, 0.055, 0.05, 0.74, 430, 300, 164, 100)
   Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.35, 440, 300, 144, 1)
@@ -121,7 +124,12 @@ function Table:Build(app)
   bar:EnableMouse(false)
   self.bar = bar
   self.prompt = Theme.Label(bar, "", "REGULAR", 13, Theme.C.cream, 0, 0, 420, 36, "CENTER", "MIDDLE")
-  self.hintLabel = Theme.Label(view, "", "REGULAR", 12, Theme.C.cream, 732, 562, 276, 38, "RIGHT", "MIDDLE")
+  -- Remaining-time / turn-status card moved to the left side of the felt (large,
+  -- bold, left aligned) so it is immediately noticeable; when the wide dock is
+  -- open, the same large clock appears at the left end of that dock instead.
+  self.hintBg = Theme.Color(view, "BACKGROUND", 0.015, 0.07, 0.06, 0.74, 14, 500, 374, 46)
+  self.hintAccent = Theme.Color(view, "ARTWORK", 0.93, 0.80, 0.52, 0.62, 14, 500, 3, 46)
+  self.hintLabel = Theme.Label(view, "", "BOLD", 24, Theme.C.goldBright, 24, 500, 352, 46, "LEFT", "MIDDLE")
 
   -- Large floating action dock in the blank lower-table felt above the hand.
   -- Both ordinary turn actions (自摸 / 立直 / 杠 / 取消立直) and claim choices
@@ -135,7 +143,7 @@ function Table:Build(app)
   self.dock = dock
   self.dockCompact = false
   self.dockBg = Theme.Tex(dock, "BACKGROUND", "action_dock.tga", 0, 0, DOCK_W, DOCK_H)
-  self.dockTimerLabel = Theme.Label(dock, "", "BOLD", 20, Theme.C.goldBright, DOCK_W - 160, 0, DOCK_TIMER_W - 2, DOCK_H, "RIGHT", "MIDDLE")
+  self.dockTimerLabel = Theme.Label(dock, "", "BOLD", 24, Theme.C.goldBright, 14, 0, DOCK_TIMER_W, DOCK_H, "LEFT", "MIDDLE")
   self.dockTimerLabel:Hide()
   self.actionButtons = {}
   for i = 1, 8 do
@@ -252,8 +260,9 @@ local function bigButtonStyle(style)
   return "big_dark"
 end
 
--- Switch the dock between the compact right-blank panel (250x84, timer on top row,
--- 56px tall controls) and the wide 1008x88 panel (when many options need more room).
+-- Switch the dock between the compact right-blank panel (250x84, 56px tall controls;
+-- the countdown stays in the large left-side hint card) and the wide 1008x88 panel
+-- (when many options need more room; its countdown sits at the left end of the dock).
 function Table:SetDockMode(compact)
   self.dockCompact = compact and true or false
   if not self.dock then return end
@@ -273,15 +282,15 @@ function Table:SetDockMode(compact)
   local tl = self.dockTimerLabel
   tl:ClearAllPoints()
   if compact then
-    tl:SetPoint("TOPLEFT", self.dock, "TOPLEFT", 8, -3)
-    tl:SetSize(w - 16, 20)
-    tl:SetFont(Theme.FONTS.BOLD, 16, "")
-  else
-    tl:SetPoint("TOPLEFT", self.dock, "TOPLEFT", DOCK_W - 160, 0)
-    tl:SetSize(DOCK_TIMER_W - 2, DOCK_H)
+    tl:SetPoint("TOPLEFT", self.dock, "TOPLEFT", 14, -3)
+    tl:SetSize(DOCK_TIMER_W, 20)
     tl:SetFont(Theme.FONTS.BOLD, 20, "")
+  else
+    tl:SetPoint("TOPLEFT", self.dock, "TOPLEFT", 14, 0)
+    tl:SetSize(DOCK_TIMER_W, DOCK_H)
+    tl:SetFont(Theme.FONTS.BOLD, 24, "")
   end
-  tl:SetJustifyH("RIGHT")
+  tl:SetJustifyH("LEFT")
   tl:SetJustifyV("MIDDLE")
 end
 
@@ -319,12 +328,12 @@ function Table:LayoutDockActions(specs)
   local x, top, buttonH
   if compact then
     self:SetDockMode(true)
-    top = 26; buttonH = COMPACT_BUTTON_H
+    top = 14; buttonH = COMPACT_BUTTON_H
     x = math.floor((DOCK_COMPACT_W - (total + (n - 1) * gap)) / 2)
   else
     self:SetDockMode(false)
     top = 12; buttonH = ACTION_BUTTON_H
-    local timerReserve = self.timerActive and (DOCK_TIMER_W + 8) or 8
+    local timerReserve = self.timerActive and (DOCK_TIMER_W + 14) or 8
     local avail = DOCK_W - 24 - timerReserve
     -- Keep buttons as large as possible; step down font/size only when many actions exist.
     local presets = { { 20, 140, 10 }, { 18, 118, 9 }, { 16, 102, 8 }, { 15, 94, 6 } }
@@ -343,7 +352,7 @@ function Table:LayoutDockActions(specs)
     if total + (n - 1) * gap > avail then
       gap = math.max(2, math.floor((avail - total) / math.max(1, n - 1)))
     end
-    x = 12 + math.max(0, math.floor((avail - (total + (n - 1) * gap)) / 2))
+    x = 12 + (self.timerActive and (DOCK_TIMER_W + 14) or 0) + math.max(0, math.floor((avail - (total + (n - 1) * gap)) / 2))
   end
   for i = 1, n do
     local btn = buttons[i]
@@ -370,7 +379,7 @@ function Table:LayoutDockActions(specs)
   end
   for i = n + 1, #buttons do buttons[i]:Hide() end
   self.dock:Show()
-  if self.timerActive then self.dockTimerLabel:Show() else self.dockTimerLabel:Hide() end
+  if self.timerActive and not compact then self.dockTimerLabel:Show() else self.dockTimerLabel:Hide() end
   return true
 end
 
@@ -397,17 +406,17 @@ function Table:LayoutDockClaims(options)
   local x, top, buttonH, tileTop
   if compact then
     self:SetDockMode(true)
-    top = 26; buttonH = COMPACT_BUTTON_H; tileTop = 12
+    top = 14; buttonH = COMPACT_BUTTON_H; tileTop = 12
     x = math.floor((DOCK_COMPACT_W - (total + (n - 1) * gap)) / 2)
   else
     self:SetDockMode(false)
     top = 11; buttonH = CLAIM_BUTTON_H; tileTop = 17
-    local timerReserve = self.timerActive and (DOCK_TIMER_W + 8) or 8
+    local timerReserve = self.timerActive and (DOCK_TIMER_W + 14) or 8
     local avail = DOCK_W - 24 - timerReserve
     if total + (n - 1) * gap > avail then
       gap = math.max(2, math.floor((avail - total) / math.max(1, n - 1)))
     end
-    x = 12 + math.max(0, math.floor((avail - (total + (n - 1) * gap)) / 2))
+    x = 12 + (self.timerActive and (DOCK_TIMER_W + 14) or 0) + math.max(0, math.floor((avail - (total + (n - 1) * gap)) / 2))
   end
   for i = 1, n do
     local opt = options[i]
@@ -442,7 +451,7 @@ function Table:LayoutDockClaims(options)
   end
   for i = n + 1, #buttons do buttons[i]:Hide(); buttons[i].claimSpec = nil end
   self.dock:Show()
-  if self.timerActive then self.dockTimerLabel:Show() else self.dockTimerLabel:Hide() end
+  if self.timerActive and not compact then self.dockTimerLabel:Show() else self.dockTimerLabel:Hide() end
   return true
 end
 
@@ -576,7 +585,11 @@ function Table:Refresh()
         x = cfg.x0 + c * 29
         y = cfg.y0 + r * cfg.dy
       else
-        local c, r = math.floor(idx / 6), idx % 6
+        -- Side rivers (left / right neighbours): read from their own perspective
+        -- in two columns of six, filled from the BOTTOM upward. The newest tile
+        -- therefore always lands at the bottom of a column, and a partial second
+        -- column is bottom-aligned (so a short river is not stranded at the top).
+        local c, r = math.floor(idx / 6), 5 - (idx % 6)
         x = cfg.x0 + c * cfg.dx
         y = cfg.y0 + r * 39
       end
@@ -830,44 +843,21 @@ function Table:Refresh()
   end
   self.hintBase = hintBase
 
-  -- Decision clock tracking: 5 s short consideration + 20 s long consideration.
-  -- Human discard turns and call windows are both timed; bots / auto seats keep
-  -- their own quick AI timers and therefore show no human countdown.
-  local tkey, tactive, tkind
-  if st.phase == "discard" and st.turnSeat then
-    local ds = st.discards[st.turnSeat] or {}
-    tkey = "d:" .. tostring(st.handSerial or 0) .. ":" .. tostring(st.turnSeat) .. ":" .. tostring(#(st.liveWall or {})) .. ":" .. tostring(st.drawnTile or "-") .. ":" .. tostring(#ds)
-    tkind = "discard"
-    tactive = self:IsSeatHumanDecision(st.turnSeat)
-  elseif st.phase == "claim" and st.pending then
-    local p = st.pending
-    -- Only my own unresponded call choice gets a clock at all; never track or
-    -- show a countdown because some other human / bot might still be deciding.
-    if mySeat and self:IsSeatHumanDecision(mySeat) and p.actions[mySeat] and not p.responses[mySeat] then
-      tkey = "c:" .. tostring(st.claimSerial) .. ":" .. tostring(p.kind) .. ":" .. tostring(p.from) .. ":" .. tostring(p.tile)
-      tkind = "claim"
-      tactive = true
-    end
-  end
-  self.timerKind = tkey and tkind or nil
-  self.timerActive = tkey ~= nil and tactive == true
-  if tkey then
-    if self.timerKey ~= tkey then self.timerKey = tkey; self.timerSeenAt = now end
-  else
-    self.timerKey = nil; self.timerSeenAt = nil
-  end
+  -- Decision clock tracking uses the per-hand ThinkClock pool; see ObserveDecision.
+  self:ObserveDecision(now)
 
   local hasClaimDock = #claimOptions > 0 and mySeat ~= nil
   if hasClaimDock then
     self:LayoutDockClaims(claimOptions)
-    self.hintLabel:Hide()
   elseif #specs > 0 then
     self:LayoutDockActions(specs)
-    self.hintLabel:Hide()
   else
     self:LayoutDock()
-    self.hintLabel:Show()
   end
+  local showHint = not (self.dock:IsShown() and not self.dockCompact)
+  self.hintLabel:SetShown(showHint)
+  if self.hintBg then self.hintBg:SetShown(showHint) end
+  if self.hintAccent then self.hintAccent:SetShown(showHint) end
   self.prompt:SetText(promptText)
   if promptText ~= "" then self.prompt:Show() else self.prompt:Hide() end
 
@@ -884,51 +874,72 @@ function Table:Refresh()
   self:UpdateClock(now)
 end
 
+function Table:ResetThinkClock()
+  self.thinkClock = ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
+  self.timerKey = nil; self.timerSeenAt = nil; self.timerLongAtStart = nil
+  self.timerActive = false; self.timerKind = nil
+end
+
 -- Lightweight clock tracking called every tick even while the window is hidden.
--- It keeps timerSeenAt from the moment a decision actually appeared, so reopening
--- the window shows the true remaining time instead of restarting the countdown.
+-- Each seat has a fresh 5 s short window per decision; only time beyond that is
+-- charged to its 20 s long pool for the current hand. The pool carries across
+-- that seat's turns and claim windows until the next deal (handSerial changes).
 function Table:ObserveDecision(now)
   local ses = self.session
   if not ses or not ses.game or not ses.room then return end
   local st = ses.game.state
   local mySeat = ses.mySeat
-  local tkey, tactive, tkind
-  if st.phase == "discard" and st.turnSeat then
-    local ds = st.discards[st.turnSeat] or {}
-    tkey = "d:" .. tostring(st.handSerial or 0) .. ":" .. tostring(st.turnSeat) .. ":" .. tostring(#(st.liveWall or {})) .. ":" .. tostring(st.drawnTile or "-") .. ":" .. tostring(#ds)
-    tkind = "discard"
-    tactive = self:IsSeatHumanDecision(st.turnSeat)
+  now = tonumber(now) or self.app:Now()
+  local handKey = tostring(ses.gameId or "") .. ":" .. tostring(st.handSerial or 0)
+  local active = {}
+  if st.phase == "discard" and st.turnSeat and self:IsSeatHumanDecision(st.turnSeat) then
+    local s = st.turnSeat
+    local ds = st.discards[s] or {}
+    local key = "d:" .. tostring(st.handSerial or 0) .. ":" .. tostring(s) .. ":" .. tostring(#(st.liveWall or {})) .. ":" .. tostring(st.drawnTile or "-") .. ":" .. tostring(#ds)
+    active[s] = { key = key, kind = "discard" }
   elseif st.phase == "claim" and st.pending then
     local p = st.pending
-    if mySeat and self:IsSeatHumanDecision(mySeat) and p.actions[mySeat] and not p.responses[mySeat] then
-      tkey = "c:" .. tostring(st.claimSerial) .. ":" .. tostring(p.kind) .. ":" .. tostring(p.from) .. ":" .. tostring(p.tile)
-      tkind = "claim"
-      tactive = true
+    local key = "c:" .. tostring(st.claimSerial) .. ":" .. tostring(p.kind) .. ":" .. tostring(p.from) .. ":" .. tostring(p.tile)
+    for i = 1, #(p.waiting or {}) do
+      local s = p.waiting[i]
+      if self:IsSeatHumanDecision(s) and p.actions and p.actions[s] and not (p.responses and p.responses[s]) then
+        active[s] = { key = key, kind = "claim" }
+      end
     end
   end
-  if tkey then
-    if self.timerKey ~= tkey or not self.timerSeenAt then self.timerKey = tkey; self.timerSeenAt = now end
-  else
-    self.timerKey = nil; self.timerSeenAt = nil
+  local clock = self.thinkClock or ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
+  self.thinkClock = clock
+  local _, entries = clock:Update(handKey, active, now)
+  -- Display own claim clock privately; other seats' claim decisions are tracked
+  -- silently so their long pool stays accurate for later turns.
+  local disp
+  if st.phase == "discard" and st.turnSeat then
+    disp = entries[st.turnSeat]
+  elseif st.phase == "claim" and mySeat then
+    disp = entries[mySeat]
   end
-  self.timerKind = tkey and tkind or nil
-  self.timerActive = tkey ~= nil and tactive == true
+  if disp then
+    if self.timerKey ~= disp.key or not self.timerSeenAt then
+      self.timerKey = disp.key
+      self.timerSeenAt = disp.startedAt
+      self.timerLongAtStart = disp.longAtStart
+    end
+    self.timerKind = disp.kind
+    self.timerActive = true
+  else
+    self.timerKey = nil; self.timerSeenAt = nil; self.timerLongAtStart = nil
+    self.timerKind = nil; self.timerActive = false
+  end
 end
 
 -- Returns both the countdown text and its phase ("short" | "long" | "over").
+-- Once this hand's 20 s long pool is spent, later decisions show only the short
+-- window and report "短考 0.0s" / over when that expires.
 function Table:ThinkClockText(now)
   if not self.timerActive or not self.timerSeenAt then return nil end
-  local short = NS.SHORT_THINK_TIME or 5.0
-  local long = NS.LONG_THINK_TIME or 20.0
-  local total = NS.THINK_TOTAL_TIME or (short + long)
-  local elapsed = now - self.timerSeenAt
-  if elapsed < 0 then elapsed = 0 end
-  if elapsed < short then
-    return "短考 " .. string.format("%.1fs", math.max(0, short - elapsed)), "short"
-  end
-  local rem = total - elapsed
-  if rem <= 0 then return "长考 0.0s", "over" end
-  return "长考 " .. string.format("%.1fs", rem), "long"
+  local clock = self.thinkClock or ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
+  local entry = { startedAt = self.timerSeenAt, longAtStart = self.timerLongAtStart or 0 }
+  return clock:Read(entry, now)
 end
 
 function Table:UpdateClock(now)
@@ -940,7 +951,8 @@ function Table:UpdateClock(now)
   if phase == "long" then color = Theme.C.orange elseif phase == "over" then color = Theme.C.red end
   self.hintLabel:SetText(hint)
   self.hintLabel:SetTextColor(color[1], color[2], color[3], 1)
-  if self.dock and self.dock:IsShown() then
+  local wideDock = self.dock and self.dock:IsShown() and not self.dockCompact
+  if wideDock then
     if self.timerActive and text then
       self.dockTimerLabel:SetText(text)
       local c = Theme.C.goldBright
