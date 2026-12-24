@@ -280,6 +280,9 @@ function App:BuildHelp()
   self.helpSoundBtn = Widgets.Button({ parent = panel, x = 104, y = 496, w = 170, h = 42, text = "音效：开", style = "dark", size = 14,
     onClick = function() self:SetSoundEnabled(not (self.sound and self.sound:IsEnabled())) end })
   self.helpSoundBtn:SetFrameLevel(84)
+  self.helpVoiceBtn = Widgets.Button({ parent = panel, x = 490, y = 496, w = 170, h = 42, text = "语音：轮换", style = "dark", size = 14,
+    onClick = function() self:CycleVoiceSetting() end })
+  self.helpVoiceBtn:SetFrameLevel(84)
   self:RefreshSoundButton()
   local function addColumn(x, w, items)
     local y = 98
@@ -576,6 +579,9 @@ function App:RefreshSoundButton()
   if self.helpSoundBtn and self.sound then
     Widgets.SetButton(self.helpSoundBtn, self.sound:IsEnabled() and "音效：开" or "音效：关", true, "dark")
   end
+  if self.helpVoiceBtn and self.sound and Sound then
+    Widgets.SetButton(self.helpVoiceBtn, "语音：" .. Sound.VoiceLabel(self.sound:GetVoiceSetting()), true, "dark")
+  end
 end
 
 function App:SetSoundEnabled(on, silent)
@@ -589,6 +595,34 @@ function App:SetSoundEnabled(on, silent)
       self:AddChat("打牌音效已关闭。再次输入 |cffffffcc/mj sound|r 或点「玩法」底部按钮可重新开启。")
     end
   end
+end
+
+function App:VoiceListText()
+  if not Sound then return "" end
+  local parts = {}
+  for i = 1, #Sound.VOICE_ORDER do
+    local v = Sound.VOICES[Sound.VOICE_ORDER[i]]
+    if v then parts[#parts + 1] = tostring(i) .. "." .. v.name end
+  end
+  return table.concat(parts, "、")
+end
+
+function App:SetVoiceSetting(value, silent)
+  if not self.sound or not Sound then return false end
+  local normalized = self.sound:SetVoiceSetting(value)
+  if not normalized then return false end
+  self:RefreshSoundButton()
+  if not silent then
+    self:AddChat("鸣牌语音已设为：" .. Sound.VoiceDisplay(normalized) .. "。")
+  end
+  return true
+end
+
+function App:CycleVoiceSetting()
+  if not self.sound or not Sound then return end
+  self.sound:CycleVoiceSetting()
+  self:RefreshSoundButton()
+  self:AddChat("鸣牌语音：" .. Sound.VoiceDisplay(self.sound:GetVoiceSetting()) .. "（|cffffffcc/mj voice test|r 试听）。")
 end
 
 function App:OnSlash(msg)
@@ -610,6 +644,31 @@ function App:OnSlash(msg)
       self:AddChat("正在播放打牌音效试听。")
     else
       self:AddChat("试听播放失败：请确认客户端已开启音效，或在游戏内重试。")
+    end
+  elseif m == "voice" or m == "voices" or m == "voice list" then
+    if self.sound and Sound then
+      self:AddChat("当前鸣牌语音：" .. Sound.VoiceDisplay(self.sound:GetVoiceSetting()) .. "。可选编号：" .. self:VoiceListText() .. "。")
+      self:AddChat("切换：|cffffffcc/mj voice 1～8|r 单人声线；|cffffffcc/mj voice ensemble|r 按座位轮换；|cffffffcc/mj voice off|r 关闭语音；|cffffffcc/mj voice test|r 试听。")
+    else
+      self:AddChat("语音模块尚未初始化。")
+    end
+  elseif m == "voice test" then
+    if not self.sound or not Sound then
+      self:AddChat("语音模块尚未初始化。")
+    elseif self.sound:GetVoiceSetting() == "off" then
+      self:AddChat("当前鸣牌语音已关闭；输入 |cffffffcc/mj voice 1～8|r 或 |cffffffcc/mj voice ensemble|r 开启后再试听。")
+    else
+      local seat = (self.session and self.session.mySeat) or 1
+      if self.sound:PlayVoice("ron", seat, true) then
+        self:AddChat("正在试听当前语音（ロン）：" .. Sound.VoiceDisplay(self.sound:GetVoiceSetting()) .. "。")
+      else
+        self:AddChat("语音试听播放失败：请确认客户端已开启音效，或在游戏内重试。")
+      end
+    end
+  elseif m:match("^voice%s+") then
+    local arg = m:match("^voice%s+(.+)$")
+    if not self:SetVoiceSetting(arg) then
+      self:AddChat("无效的语音设置：「" .. tostring(arg) .. "」。输入 |cffffffcc/mj voice|r 查看编号。")
     end
   elseif m == "help" then
     if self.root then self:ToggleHelp(true) end
@@ -645,7 +704,7 @@ function App:SetupRuntime()
     newRoomId = function() return "R" .. string.upper(Util.base36(math.random(0, 1679615))) end,
     notify = function(kind, text) self:OnNotify(kind, text) end,
     onChange = function(ses) self:OnSessionChanged(ses) end,
-    onCue = function(cue, seat, action) if self.sound then self.sound:OnCue(cue) end end,
+    onCue = function(cue, seat, action) if self.sound then self.sound:OnCue(cue, seat) end end,
     comm = self.comm,
   }
   self.session = Session.new(env)

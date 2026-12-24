@@ -35,7 +35,9 @@ entries.sort(key=lambda e: (0 if e[0] == "RiichiTable.toc" else 1, e[0]))
 for need in ("RiichiTable.toc", "Bootstrap.lua", "UI/App.lua", "Media/tiles.tga",
              "Media/fonts/RiichiSans-Regular.ttf", "Media/fonts/RiichiSans-Bold.ttf",
              "Media/fonts/OFL-NotoSansSC.txt", "LICENSE.txt",
-             "Media/Sounds/tile_click.mp3", "Media/Sounds/CREDITS.txt"):
+             "Media/Sounds/tile_click.mp3", "Media/Sounds/CREDITS.txt",
+             "Media/Sounds/VOICE_CREDITS.txt", "Media/Sounds/VOICEVOX_MODEL_TERMS.txt",
+             "Media/Sounds/Voices/kurono_chi.ogg", "Media/Sounds/Voices/zundamon_tsumo.ogg"):
     if need not in [e[0] for e in entries]:
         raise SystemExit("missing required addon file: " + need)
 

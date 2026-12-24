@@ -200,5 +200,29 @@ check(App.sound:IsEnabled() == false and App.db.sound == false, "help sound butt
 SlashCmdList.RIICHITABLE("sound on")
 check(App.sound:IsEnabled() == true and App.db.sound == true, "/mj sound on restores sound")
 
+-- VOICEVOX call voices: preset selection, slash commands, help button, preview
+check(App.sound:GetVoiceSetting() == "ensemble" and App.helpVoiceBtn ~= nil and App.helpVoiceBtn.label:GetText() == "语音：轮换", "voice ensemble is default and shown in help")
+SlashCmdList.RIICHITABLE("voice 4")
+check(App.sound:GetVoiceSetting() == "metan" and App.db.voice == "metan" and App.helpVoiceBtn.label:GetText() == "语音：めたん", "/mj voice 4 selects metan and updates help button")
+local beforeVoiceTest = #soundPlayed
+SlashCmdList.RIICHITABLE("voice test")
+check(#soundPlayed == beforeVoiceTest + 1 and soundPlayed[#soundPlayed].path == "Interface\\AddOns\\RiichiTable\\Media\\Sounds\\Voices\\metan_ron.ogg" and soundPlayed[#soundPlayed].channel == "SFX", "voice test previews selected voice ron through SFX")
+SlashCmdList.RIICHITABLE("voice off")
+check(App.sound:GetVoiceSetting() == "off" and App.db.voice == "off" and App.helpVoiceBtn.label:GetText() == "语音：关", "/mj voice off persists and updates help button")
+SlashCmdList.RIICHITABLE("voice test")
+check(#soundPlayed == beforeVoiceTest + 1, "voice test stays silent when voices are off")
+SlashCmdList.RIICHITABLE("voice ensemble")
+check(App.sound:GetVoiceSetting() == "ensemble" and App.db.voice == "ensemble" and App.helpVoiceBtn.label:GetText() == "语音：轮换", "/mj voice ensemble restores seat rotation")
+App.helpSoundBtn.scripts.OnClick(App.helpSoundBtn, "LeftButton")
+check(App.sound:IsEnabled() == false, "sound button turns master sound off without changing voice preset")
+check(App.sound:GetVoiceSetting() == "ensemble", "voice preset survives master sound toggle")
+App.helpSoundBtn.scripts.OnClick(App.helpSoundBtn, "LeftButton")
+check(App.sound:IsEnabled() == true, "sound button turns master sound back on")
+App.helpVoiceBtn.scripts.OnClick(App.helpVoiceBtn, "LeftButton")
+check(App.sound:GetVoiceSetting() == "kurono" and App.helpVoiceBtn.label:GetText() == "语音：玄野", "help voice button cycles to first voice")
+SlashCmdList.RIICHITABLE("voice 8")
+check(App.sound:GetVoiceSetting() == "zundamon" and App.helpVoiceBtn.label:GetText() == "语音：ずんだもん", "/mj voice 8 selects zundamon")
+SlashCmdList.RIICHITABLE("voice ensemble")
+
 print(string.format("BOOT MOCK: %d passed, %d failed; sent=%d", passed, failed, #sent))
 if failed > 0 then os.exit(1) end

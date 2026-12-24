@@ -27,7 +27,9 @@
 - `docs/preview-*.png` 由 `tests/ui_mock.lua` 在模拟 WoW UI 环境中运行真实插件界面代码、导出绘制指令，再由 `tools/render_preview.py`（Pillow + 随附的 OFL 字体）离线渲染而成；**不是游戏内截图**，用于在没有 WoW 客户端的环境中展示界面设计。
 - 预览里的牌面、牌桌与立直棒是上述用户素材和派生素材。
 
-## 6. 音效素材（CC BY 4.0，不在 MIT 范围内）
+## 6. 音效素材（不在 MIT 范围内）
+
+### 6.1 木击声（CC BY 4.0）
 - `RiichiTable/Media/Sounds/tile_click.mp3`：打牌（弃牌）木击音效，原作品 **“UI Click Soft Wood V04”**，作者 **zenosounds**。
   - 来源：https://freesound.org/people/zenosounds/sounds/885316/
   - 作者主页：https://freesound.org/people/zenosounds/
@@ -35,4 +37,29 @@
   - 修改说明：仅改名为 `tile_click.mp3` 以便打包，音频内容未修改；使用的是 Freesound 高质量预览转档（MP3 128 kbps）：https://cdn.freesound.org/previews/885/885316_19476164-hq.mp3
   - 随插件附带完整署名与许可证链接：`RiichiTable/Media/Sounds/CREDITS.txt`。
 - CC BY 4.0 允许复制、再分发、修改及商业使用，但必须保留署名、许可证链接并说明是否修改；不得暗示作者或 Freesound 为本插件背书。
-- 当前版本**没有**使用任何 WoW 游戏原声、角色语音、音乐或第三方演员/AI 克隆声音；音效只包含上述木击声。
+- 正常弃牌时播放木击声；立直宣言时由立直语音取代木击声，避免同一 SFX 通道同时起两个声音。
+
+### 6.2 VOICEVOX 日语鸣牌语音
+- `RiichiTable/Media/Sounds/Voices/<voice>_<call>.ogg`（8 种声线 × 6 句 = 48 个 OGG）由 `tools/generate_voice_calls.py` 于 2026-12-25 使用 **VOICEVOX CORE 0.17.1** 与官方语音模型（VVM 0.17.1）合成。
+- **仅随包分发合成后的录音**；不分发 VOICEVOX 软件、运行时、ONNX Runtime 或 `.vvm` 模型文件。模型与软件需从官方获取，并另行遵守其条款。
+- 声线与必须保留的署名：
+
+  | 代号 | 角色声线 | 原创定位 | 署名 |
+  | --- | --- | --- | --- |
+  | `kurono` | 玄野武宏（CV: ガロ） | 爽朗青年 | `VOICEVOX:玄野武宏` |
+  | `akashi` | 雀松朱司 | 沉稳青年 | `VOICEVOX:雀松朱司` |
+  | `kotarou` | 白上虎太郎 | 少年声 | `VOICEVOX:白上虎太郎` |
+  | `metan` | 四国めたん | 凛然女声 | `VOICEVOX:四国めたん` |
+  | `sora` | 九州そら | 优雅女声 | `VOICEVOX:九州そら` |
+  | `usagi` | 中国うさぎ | 幽玄少女 | `VOICEVOX:中国うさぎ` |
+  | `zunko` | 東北ずん子 | 温柔女声 | `VOICEVOX:東北ずん子` |
+  | `zundamon` | ずんだもん | 元气童声 | `VOICEVOX:ずんだもん` |
+
+- 许可与条件（使用前请阅读原文）：
+  - **VOICEVOX 软件/语音模型条款**：https://voicevox.hiroshiba.jp/term/ 、https://github.com/VOICEVOX/voicevox_vvm 。允许商用与非商用、嵌入应用并再分发；必须标注使用了 VOICEVOX；禁止逆向工程、未经许可再分发软件/模型本身、损害第三方或违反公序良俗等。官方模型条款全文随包：`RiichiTable/Media/Sounds/VOICEVOX_MODEL_TERMS.txt`。
+  - **玄野武宏、雀松朱司、白上虎太郎（VirVox Project）**：https://www.virvoxproject.com/voicevoxの利用規約 。允许商用/非商用，必须署名（如 `VOICEVOX:玄野武宏`）；禁止犯罪助长、损害声音提供者/角色名誉、侵权、严重违反公序良俗、伪称权利、政治宣传或攻击等。`青山龍星` 因商业或个体经营者/企业合作方需事前申请的条件，**未**纳入本版本。
+  - **四国めたん、九州そら、中国うさぎ、東北ずん子、ずんだもん（ずん子・ずんだもんプロジェクト）**：https://zunko.jp/con_ongen_kiyaku.html 。允许商用/非商用，必须署名（如 `VOICEVOX:四国めたん`、`VOICEVOX:ずんだもん`）；禁止违反公序良俗、政治/宗教活动、信息商材、故意虚假信息、风俗营业、反社会势力等用途。
+  - 未署名商用在上述部分条款中需要另行付费/申请；**本插件通过保留上述署名来满足免费使用条件**。
+  - 各角色、语音库与声优的权利归各自项目/权利人；使用不表示 VOICEVOX 或任何角色方对本插件背书。
+  - 若再分发这些录音或衍生音频，请同时保留 `VOICE_CREDITS.txt`、`VOICEVOX_MODEL_TERMS.txt` 与相应链接，并要求接收方遵守同样的许可条件。
+- 语音内容是原创合成的日语游戏喊声（チー / ポン / カン / リーチ / ロン / ツモ），不是从任何既有游戏、动画、演员或声优表演中截取或克隆的；**不包含任何 WoW 原版语音、音乐、游戏音频或演员/角色声线克隆**。它们是 VOICEVOX 的日语动漫风格角色声线，**不是暴雪官方种族配音**；表中的“爽朗青年”等定位是本插件为方便选择写的原创分类，不表示官方种族、角色或配音演员。

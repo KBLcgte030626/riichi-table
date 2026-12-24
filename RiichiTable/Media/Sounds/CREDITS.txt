@@ -18,4 +18,6 @@ including commercially, provided appropriate credit is given, a link to the
 license is included, and changes are indicated. No endorsement by zenosounds
 or Freesound is implied.
 
-All other sound cues in the addon are original or currently silent placeholders.
+VOICEVOX-generated call voices under Voices/ have their own credits, per-character
+terms and required credit strings: see VOICE_CREDITS.txt and
+VOICEVOX_MODEL_TERMS.txt.

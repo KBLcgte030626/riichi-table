@@ -23,9 +23,11 @@ SOFTWARE.
 ---
 The MIT license above covers the addon source code (Lua, tools and tests).
 Bundled art supplied by the user, third-party fonts (SIL Open Font License
-1.1) and the sound effect (CC BY 4.0) are NOT covered by the MIT license;
-see NOTICE.md, RiichiTable/Media/fonts/OFL-NotoSansSC.txt and
-RiichiTable/Media/Sounds/CREDITS.txt.
+1.1), the CC BY 4.0 sound effect and the VOICEVOX-generated call voices are
+NOT covered by the MIT license; see NOTICE.md,
+RiichiTable/Media/fonts/OFL-NotoSansSC.txt,
+RiichiTable/Media/Sounds/CREDITS.txt and
+RiichiTable/Media/Sounds/VOICE_CREDITS.txt.
 
 ---
 Addon package notice:
@@ -38,3 +40,9 @@ Addon package notice:
   Creative Commons Attribution 4.0 International (CC BY 4.0)
   https://creativecommons.org/licenses/by/4.0/ ; renamed only, audio unmodified.
   Full attribution is in Media/Sounds/CREDITS.txt.
+- Media/Sounds/Voices/*.ogg are Japanese mahjong call voices synthesized with
+  VOICEVOX CORE 0.17.1 and official voice models (0.17.1). No software or voice
+  models are included. They are used under the VOICEVOX terms and each voice
+  library's terms; required credit and links are in
+  Media/Sounds/VOICE_CREDITS.txt and the official model terms are in
+  Media/Sounds/VOICEVOX_MODEL_TERMS.txt. They are NOT covered by the MIT license.

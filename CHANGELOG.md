@@ -1,5 +1,12 @@
 # Riichi Table — Changelog
 
+## 1.0.8 (2026-12-25)
+
+- **VOICEVOX Japanese call voices:** eight selectable voices now call chi (チー), pon (ポン), kan (カン), riichi (リーチ), ron (ロン) and tsumo (ツモ). Default ensemble mode gives each seat a different voice (Dealer: 玄野武宏, South: 四国めたん, West: 雀松朱司, North: 九州そら); choose one voice for every call, rotate the cast, or turn call voices off while keeping the wood discard click.
+- Added the **语音** button to the help panel footer (cycles the presets) and `/mj voice` (show list), `/mj voice 1～8`, `/mj voice ensemble`, `/mj voice off`, `/mj voice test` commands. The setting is saved.
+- Calls are synthesized with VOICEVOX CORE/models 0.17.1; only generated OGG audio is bundled, with required VOICEVOX and per-character credits in `Media/Sounds/VOICE_CREDITS.txt` and official terms in `Media/Sounds/VOICEVOX_MODEL_TERMS.txt`. The list includes 玄野武宏, 雀松朱司, 白上虎太郎, 四国めたん, 九州そら, 中国うさぎ, 東北ずん子 and ずんだもん. No WoW game voice or actor imitation is used.
+- A riichi declaration plays the riichi voice instead of stacking the wood tap under it on the same SFX channel; voices off restores the tap.
+
 ## 1.0.7 (2026-12-25)
 
 - **Soft wood discard sound:** every discard, including computer players' discards, now plays a short soft wood click. Sound cues are derived only from resolved public game state, so no sound leaks a private call decision.

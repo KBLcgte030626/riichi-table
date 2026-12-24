@@ -1,4 +1,4 @@
--- Riichi Table - sound cue detection, audio fallback, and Session emission tests (offline).
+-- Riichi Table - sound cue detection, VOICEVOX call playback, and Session emission tests (offline).
 local root = "."
 if arg and arg[0] then root = arg[0]:match("^(.*)/tests/[^/]+$") or "." end
 local ns = {}
@@ -9,28 +9,112 @@ local passed, failed = 0, 0
 local function check(cond, name, detail)
   if cond then passed = passed + 1 else failed = failed + 1; print("FAIL: " .. name .. (detail and (" [" .. tostring(detail) .. "]") or "")) end
 end
+local function tail(t) return t[#t] end
 
--- Player/fallback behavior ----------------------------------------------------
+-- Player / fallback behavior ----------------------------------------------------
 do
   local played = {}
   local db = {}
   local player = Sound.new({ db = db, play = function(path, channel) played[#played + 1] = { path, channel }; return true end })
   check(player:IsEnabled() == true, "sound enabled by default")
+  check(player:GetVoiceSetting() == "ensemble", "voice ensemble by default")
+  check(db.sound == nil and db.voice == nil, "defaults are not written until changed")
+
   check(player:OnCue({ cue = "discard", seat = 1 }) == true, "discard cue plays")
-  check(#played == 1 and played[1][1] == Sound.ROOT .. "tile_click.mp3" and played[1][2] == "SFX", "wood click uses expected asset and SFX channel", played[1] and played[1][1])
+  check(#played == 1 and played[1][1] == Sound.ROOT .. "tile_click.mp3" and played[1][2] == "SFX", "wood click uses expected asset and SFX channel", tail(played) and tail(played)[1])
   check(player:OnCue("discard") == true, "string cue name is accepted")
-  check(player:OnCue({ cue = "chi" }) == false and player:OnCue({ cue = "pon" }) == false, "future call cues stay silent until assets exist")
-  check(player:OnCue({ cue = "win" }) == false and #played == 2, "win cue stays silent until asset exists")
+
+  -- ensemble: seat 1 kurono, seat 2 metan, seat 3 akashi, seat 4 sora
+  check(player:OnCue({ cue = "chi", seat = 2 }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "metan_chi.ogg", "ensemble seat 2 chi uses metan voice", tail(played) and tail(played)[1])
+  check(player:OnCue({ cue = "pon", seat = 3 }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "akashi_pon.ogg", "ensemble seat 3 pon uses akashi voice", tail(played) and tail(played)[1])
+  check(player:OnCue({ cue = "kan", seat = 4 }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "sora_kan.ogg", "ensemble seat 4 kan uses sora voice", tail(played) and tail(played)[1])
+  check(player:OnCue({ cue = "riichi", seat = 1 }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "kurono_riichi.ogg", "ensemble seat 1 riichi uses kurono voice", tail(played) and tail(played)[1])
+  check(player:OnCue({ cue = "win", seat = 3, method = "ron" }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "akashi_ron.ogg", "ron win uses winner seat voice and ron clip", tail(played) and tail(played)[1])
+  check(player:OnCue({ cue = "win", seat = 2, method = "tsumo" }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "metan_tsumo.ogg", "tsumo win uses winner seat voice and tsumo clip", tail(played) and tail(played)[1])
+  local beforeUnknown = #played
+  check(player:OnCue({ cue = "draw", seat = 1 }) == false and player:OnCue({ cue = "win", seat = 1, method = "draw" }) == false and #played == beforeUnknown, "unknown/non-win result cues stay silent")
+
+  local beforeRiichiDiscard = #played
+  check(player:OnCue({ cue = "discard", seat = 2, riichi = true }) == false and #played == beforeRiichiDiscard, "riichi discard defers wood tap to the riichi voice")
+  check(player:OnCue({ cue = "riichi", seat = 2 }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "metan_riichi.ogg", "riichi voice follows after deferred tap")
+
+  check(player:SetVoiceSetting("4") == "metan" and db.voice == "metan", "voice 4 selects metan and persists")
+  check(player:GetVoiceSetting() == "metan" and Sound.VoiceLabel("metan") == "めたん", "single voice setting and short label")
+  check(Sound.VoiceDisplay("metan"):find("四国めたん", 1, true) ~= nil and Sound.VoiceDisplay("ensemble"):find("玄野", 1, true) ~= nil, "display names include character and ensemble cast")
+  local beforeSingle = #played
+  check(player:OnCue({ cue = "chi", seat = 1 }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "metan_chi.ogg", "single voice ignores seat for chi")
+  check(player:OnCue({ cue = "kan", seat = 4 }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "metan_kan.ogg", "single voice ignores seat for kan")
+  check(#played == beforeSingle + 2, "single voice calls each play once")
+  check(player:SetVoiceSetting("bogus") == nil and player:GetVoiceSetting() == "metan", "invalid voice setting leaves current value")
+  check(player:OnCue({ cue = "kan", seat = 99 }) == true and tail(played)[1] == Sound.VOICE_ROOT .. "metan_kan.ogg", "unknown seat still maps safely")
+
+  check(player:SetVoiceSetting("off") == "off" and db.voice == "off", "voices can be disabled independently")
+  local beforeOff = #played
+  check(player:OnCue({ cue = "chi", seat = 1 }) == false and player:OnCue({ cue = "riichi", seat = 1 }) == false and player:OnCue({ cue = "win", seat = 1, method = "ron" }) == false, "voices off silences calls and wins")
+  check(player:OnCue({ cue = "discard", seat = 1, riichi = true }) == true and tail(played)[1] == Sound.ROOT .. "tile_click.mp3", "voices off restores wood tap on riichi discard")
+  check(#played == beforeOff + 1, "voices off does not silence the discard click")
+  check(player:PlayVoice("ron", 1, true) == false, "voice test cannot play when voice setting is off")
+
+  check(player:SetVoiceSetting("ensemble") == "ensemble", "ensemble can be restored from off")
   player:SetEnabled(false)
-  check(db.sound == false and player:OnCue("discard") == false and #played == 2, "disabled sound never calls playback")
-  check(player:PlayFile("tile_click.mp3", true) == true and #played == 3, "explicit test command can force playback")
+  local beforeDisabled = #played
+  check(db.sound == false and player:OnCue("discard") == false and player:OnCue({ cue = "win", seat = 1, method = "ron" }) == false and #played == beforeDisabled, "disabled sound blocks tap and voices")
+  check(player:PlayFile("tile_click.mp3", true) == true and #played == beforeDisabled + 1, "explicit sound test can force playback")
+  check(player:PlayVoice("ron", 1, true) == true and tail(played)[1] == Sound.VOICE_ROOT .. "kurono_ron.ogg", "explicit voice test can preview while sound is disabled")
+  check(player:PlayVoice("ron", 1, false) == false, "non-force voice playback respects disabled state")
+
+  db.sound = true
   local restored = Sound.new({ db = db, play = function() end })
-  check(restored:IsEnabled() == false, "disabled setting persists through db")
-  check(restored:Toggle() == true and db.sound == true, "toggle re-enables and persists")
+  check(restored:IsEnabled() == true and restored:GetVoiceSetting() == "ensemble", "sound and voice settings read back from db")
+  check(restored:SetVoiceSetting("zundamon") == "zundamon", "voice name string is accepted")
+  local seqplayer = Sound.new({ play = function() end })
+  local want = { "kurono", "akashi", "kotarou", "metan", "sora", "usagi", "zunko", "zundamon", "off", "ensemble" }
+  local okCycle = true
+  for i = 1, #want do if seqplayer:CycleVoiceSetting() ~= want[i] then okCycle = false; break end end
+  check(okCycle, "help button cycle covers ensemble, all 8 voices, off, and wraps")
+
   local bad = Sound.new({ play = function() error("missing audio device") end })
-  check(bad:OnCue("discard") == false, "playback errors are swallowed")
+  check(bad:OnCue("discard") == false and bad:OnCue({ cue = "win", seat = 1, method = "ron" }) == false, "playback errors are swallowed for taps and voices")
+  local off = Sound.new({ enabled = false, play = function() return true end })
+  check(off:OnCue("discard") == false and off:OnCue({ cue = "chi", seat = 1 }) == false, "disabled player never calls playback")
   local missing = Sound.new({ enabled = true })
-  check(missing:OnCue("discard") == false, "missing PlaySoundFile is harmless")
+  check(missing:OnCue("discard") == false and missing:OnCue({ cue = "chi", seat = 1 }) == false, "missing PlaySoundFile is harmless")
+end
+
+-- Voice registry, bundled files and credits -------------------------------------
+do
+  check(#Sound.VOICE_ORDER == 8, "eight voices registered")
+  local seen, okIndex = {}, true
+  local credits = {}
+  for _, key in ipairs(Sound.VOICE_ORDER) do
+    local v = Sound.VOICES[key]
+    check(v ~= nil, "voice metadata exists for " .. key)
+    if v then
+      if seen[key] or v.index < 1 or v.index > 8 then okIndex = false end
+      seen[key] = true
+      check(v.credit:match("^VOICEVOX:") ~= nil and v.credit:find(v.name, 1, true) ~= nil, "canonical credit for " .. key, v.credit)
+      check(type(v.role) == "string" and v.role ~= "" and type(v.label) == "string" and v.label ~= "", "role/label present for " .. key)
+      credits[#credits + 1] = v.credit
+    end
+  end
+  check(okIndex, "voice registry keys and indices are unique")
+  for seat = 1, 4 do check(Sound.ENSEMBLE[seat] ~= nil and Sound.VOICES[Sound.ENSEMBLE[seat]] ~= nil, "ensemble seat " .. seat .. " maps to a registered voice") end
+  local dir = root .. "/RiichiTable/Media/Sounds/Voices/"
+  for _, key in ipairs(Sound.VOICE_ORDER) do
+    for call in pairs(Sound.VOICE_CALLS) do
+      local f = assert(io.open(dir .. key .. "_" .. call .. ".ogg", "rb"), "missing " .. key .. "_" .. call .. ".ogg")
+      local magic = f:read(4); f:close()
+      check(magic == "OggS", "valid Ogg file " .. key .. "_" .. call .. ".ogg")
+    end
+  end
+  local fc = assert(io.open(root .. "/RiichiTable/Media/Sounds/VOICE_CREDITS.txt", "r"))
+  local creditsText = fc:read("*a"); fc:close()
+  for _, credit in ipairs(credits) do check(creditsText:find(credit, 1, true) ~= nil, "credits file contains " .. credit) end
+  check(creditsText:find("virvoxproject.com", 1, true) ~= nil and creditsText:find("zunko.jp/con_ongen_kiyaku.html", 1, true) ~= nil, "credits file links both voice library terms")
+  local ft = assert(io.open(root .. "/RiichiTable/Media/Sounds/VOICEVOX_MODEL_TERMS.txt", "r"))
+  local termsText = ft:read("*a"); ft:close()
+  check(termsText:find("VOICEVOX", 1, true) ~= nil and termsText:find("利用規約", 1, true) ~= nil, "official VOICEVOX model terms bundled")
+  check(Sound.NormalizeVoice("3") == "kotarou" and Sound.NormalizeVoice("0") == "off" and Sound.NormalizeVoice(5) == "sora" and Sound.NormalizeVoice("auto") == "ensemble", "voice aliases normalize correctly")
 end
 
 -- Snapshot / Diff pure transition rules --------------------------------------
@@ -91,7 +175,8 @@ do
     if g.state.dealerSeat == 1 then seed = n; break end
   end
   check(seed ~= nil, "found deterministic seed with seat 1 initially dealing")
-  local cues = {}
+  local cues, played = {}, {}
+  local player = Sound.new({ db = {}, play = function(path, channel) played[#played + 1] = { path, channel }; return true end })
   local ses = Session.new({
     myId = "P1",
     clock = function() return 100 end,
@@ -100,16 +185,17 @@ do
     inGroup = function() return true end,
     onChange = function() end,
     notify = function() end,
-    onCue = function(cue) cues[#cues + 1] = cue end,
+    onCue = function(cue) cues[#cues + 1] = cue; player:OnCue(cue) end,
   })
   check(ses:CreateLocalPractice({ length = "tonpuusen", aka = true, kuitan = true }) == true, "local practice session starts")
-  check(#cues == 0, "starting a hand emits no cues")
+  check(#cues == 0 and #played == 0, "starting a hand emits no cues or sounds")
   local actions = ses.game:getActions(1)
   local discard
   for _, a in ipairs(actions) do if a.type == "discard" then discard = a; break end end
   check(discard ~= nil, "seat 1 has a legal discard")
   check(ses:RequestAction(discard) == true, "seat 1 discard succeeds")
   check(#cues == 1 and cues[1].cue == "discard" and cues[1].seat == 1, "live local discard emits exactly one discard cue", #cues)
+  check(#played == 1 and played[1][1] == Sound.ROOT .. "tile_click.mp3", "live discard plays wood tap for a non-riichi discard", played[1] and played[1][1])
   local beforeBad = #cues
   check(ses:RequestAction({ type = "tsumo" }) == false and #cues == beforeBad, "rejected action emits no cue")
 

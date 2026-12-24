@@ -1,0 +1,72 @@
+Riichi Table - VOICEVOX call voice credits and terms
+====================================================
+
+The 48 OGG call recordings under RiichiTable/Media/Sounds/Voices/ were generated
+for this addon on 2026-12-25 with VOICEVOX CORE 0.17.1 and official VOICEVOX
+voice models (VVM 0.17.1), using tools/generate_voice_calls.py.
+
+The VOICEVOX software, runtime and voice model files themselves are NOT
+included in this addon or repository. Only the synthesized audio recordings are
+bundled. No World of Warcraft game audio, character voice, actor imitation or
+other game asset was used.
+
+Required credit
+---------------
+VOICEVOX — https://voicevox.hiroshiba.jp/
+VOICEVOX:玄野武宏
+VOICEVOX:雀松朱司
+VOICEVOX:白上虎太郎
+VOICEVOX:四国めたん
+VOICEVOX:九州そら
+VOICEVOX:中国うさぎ
+VOICEVOX:東北ずん子
+VOICEVOX:ずんだもん
+
+The eight selectable voice presets use these characters:
+  kurono   玄野武宏   (CV: ガロ)      爽朗青年   VirVox Project
+  akashi   雀松朱司                  沉稳青年   VirVox Project
+  kotarou  白上虎太郎                少年声     VirVox Project
+  metan    四国めたん                凛然女声   Zunko project
+  sora     九州そら                  优雅女声   Zunko project
+  usagi    中国うさぎ                幽玄少女   Zunko project
+  zunko    東北ずん子                温柔女声   Zunko project
+  zundamon ずんだもん                元气童声   Zunko project
+
+Licences and links
+------------------
+* VOICEVOX CORE / VOICEVOX voice models:
+  https://github.com/VOICEVOX/voicevox_core
+  https://github.com/VOICEVOX/voicevox_vvm
+  https://voicevox.hiroshiba.jp/term/
+  The official model terms are included verbatim as VOICEVOX_MODEL_TERMS.txt.
+* Zunko project sound-source guidelines (四国めたん, 九州そら, 中国うさぎ,
+  東北ずん子, ずんだもん):
+  https://zunko.jp/con_ongen_kiyaku.html
+  Commercial and non-commercial use is allowed with credit. Prohibited uses
+  include public-order violations, political/religious advocacy or attacks,
+  information-product sales, deliberate disinformation, adult businesses, and
+  antisocial organisations. Credit placement must be reasonably discoverable
+  in the app/video description; this addon credits every character here,
+  in the README/NOTICE, in the CurseForge credits, and in the in-game
+  /mj voice list.
+* VirVox Project voice-source terms (玄野武宏, 雀松朱司, 白上虎太郎):
+  https://www.virvoxproject.com/voicevoxの利用規約
+  Commercial and non-commercial use is allowed with credit. Prohibited uses
+  include criminal promotion, reputational harm to providers/characters,
+  rights infringement, severe public-order violations, false attribution, and
+  political advocacy/attacks. 青山龍星 is intentionally not included in this
+  addon because of its separate commercial prior-approval condition.
+* All characters and voice libraries remain the property of their respective
+  projects and voice providers. Use of these generated recordings does not
+  imply endorsement by VOICEVOX or any character's rights holder.
+
+When redistributing these recordings (or derivative audio), keep this credit
+file and the official terms with them, and require recipients to follow the
+same per-character terms.
+
+What the recordings are
+-----------------------
+Six short Japanese calls per voice: チー (chi), ポン (pon), カン (kan),
+リーチ (riichi), ロン (ron), ツモ (tsumo). These are original synthesized
+game exclamations, not copied from any existing game, anime, actor or voice
+actor performance. The addon is free and non-political.

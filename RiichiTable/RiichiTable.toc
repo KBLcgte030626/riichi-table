@@ -4,12 +4,12 @@
 ## Notes: Play Japanese riichi mahjong with friends in the same party or raid.
 ## Notes-zhCN: 与同一队伍或团队的队友一起打日本麻将（立直麻将）。
 ## Author: 雀友日麻
-## Version: 1.0.7
+## Version: 1.0.8
 ## X-Curse-Project-ID: 1899906
 ## SavedVariables: RiichiTableDB
 ## IconTexture: Interface\AddOns\RiichiTable\Media\icon.tga
 ## Category: Mini-Game
-## X-License: MIT (code) / project art / OFL fonts / CC BY 4.0 sound (see LICENSE.txt)
+## X-License: MIT (code) / project art / OFL fonts / CC BY 4.0 sound / VOICEVOX credits (see LICENSE.txt)
 
 Core/Util.lua
 Core/Constants.lua
