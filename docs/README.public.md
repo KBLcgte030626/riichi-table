@@ -3,9 +3,9 @@
 > 在《魔兽世界》里和同一小队 / 团队的队友围一桌，打完整的四人对局日本立直麻将（日麻）。支持 **WoW Forever 1.60.1**，也附带正式服 12.x 的 Interface 声明。
 
 [![License: MIT (code)](https://img.shields.io/badge/license-MIT%20(code)-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.6-gold.svg)](https://github.com/<你的GitHub用户名>/riichi-table/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.0.6-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
 
-**下载：** [CurseForge](<你的CurseForge项目链接>) · [GitHub Releases](https://github.com/<你的GitHub用户名>/riichi-table/releases/latest) · [问题反馈](https://github.com/<你的GitHub用户名>/riichi-table/issues)
+**下载：** [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) · [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) · [问题反馈](https://github.com/KBLcgte030626/riichi-table/issues)
 
 ![牌桌预览](docs/preview-table.png)
 
@@ -23,14 +23,14 @@
 
 ### 方式一：CurseForge（推荐）
 
-1. 打开 [CurseForge 项目页](<你的CurseForge项目链接>)，下载最新 zip；或在 CurseForge app 中搜索 **Riichi Table**。
+1. 打开 [CurseForge 项目页](https://www.curseforge.com/wow/addons/riichi-table)，下载最新 zip；或在 CurseForge app 中搜索 **Riichi Table**。
 2. **WoW Forever 1.60.1** 用户请选择标记为 **WoW Forever 1.60.1** 的文件。
 3. 在游戏内输入 `/reload`（或重启客户端），确保角色选择界面「插件」里 **雀友日麻 | Riichi Table** 已启用。
 4. 输入 `/mj` 或点击小地图按钮打开界面。
 
 ### 方式二：GitHub Releases
 
-1. 到 [Releases](https://github.com/<你的GitHub用户名>/riichi-table/releases/latest) 下载 `RiichiTable-v1.0.6.zip`。
+1. 到 [Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) 下载 `RiichiTable-v1.0.6.zip`。
 2. 解压到客户端的 `Interface/AddOns/` 目录，使最终路径为：
    `.../Interface/AddOns/RiichiTable/RiichiTable.toc`
    （Forever 客户端一般是 `World of Warcraft/_forever_/Interface/AddOns/`）
@@ -71,7 +71,7 @@
 
 ## 当前状态与已知限制
 
-- **验证状态**：规则引擎、联机协议与界面已通过离线测试与模拟环境（Lua 5.4 + 模拟 WoW API / 模拟网络）；**尚未在运行中的无限服客户端内实测**，预览图是离线渲染而非实拍。欢迎在 [Issues](https://github.com/<你的GitHub用户名>/riichi-table/issues) 反馈真实客户端中的载入、缩放、字体或联机问题。
+- **验证状态**：规则引擎、联机协议与界面已通过离线测试与模拟环境（Lua 5.4 + 模拟 WoW API / 模拟网络）；**尚未在运行中的无限服客户端内实测**，预览图是离线渲染而非实拍。欢迎在 [Issues](https://github.com/KBLcgte030626/riichi-table/issues) 反馈真实客户端中的载入、缩放、字体或联机问题。
 - **联机范围**：插件消息在副本、团队副本、大秘境、PvP 战场等受限场景可能被客户端屏蔽；请在安全的开放世界 / 主城组队。
 - **信任联机**：本插件无服务器、房主权威，适合与信任的队友一起玩；完整局面会同步给已入座客户端以支持显示和重连。
 - **防局外信息的边界**：1–3 秒随机等待掩盖的是弃牌当下是否有可鸣牌的候选；如果鸣牌窗口开启后有真人思考超过这段时间，牌局仍会等其决定。界面层之外作弊防护不在本插件范围内。
@@ -101,4 +101,4 @@ GitHub Actions 会在 push / PR 时运行完整测试，并在推送 `v*` 标签
 
 ## English quick start
 
-**Riichi Table** is a full four-player Japanese riichi mahjong addon for World of Warcraft (WoW Forever 1.60.1; TOC also lists Retail 12.x interfaces). Download the zip from [CurseForge](<你的CurseForge项目链接>) or [GitHub Releases](https://github.com/<你的GitHub用户名>/riichi-table/releases/latest), extract it so that `Interface/AddOns/RiichiTable/RiichiTable.toc` exists, enable the addon, and type `/mj`. Code is MIT; tile/table art is provided by the project owner and is not MIT (see [NOTICE.md](NOTICE.md)); fonts are OFL 1.1. Preview images are offline simulated UI renders, not in-game screenshots. Full English description and changelog are in [docs/CURSEFORGE.md](docs/CURSEFORGE.md).
+**Riichi Table** is a full four-player Japanese riichi mahjong addon for World of Warcraft (WoW Forever 1.60.1; TOC also lists Retail 12.x interfaces). Download the zip from [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) or [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest), extract it so that `Interface/AddOns/RiichiTable/RiichiTable.toc` exists, enable the addon, and type `/mj`. Code is MIT; tile/table art is provided by the project owner and is not MIT (see [NOTICE.md](NOTICE.md)); fonts are OFL 1.1. Preview images are offline simulated UI renders, not in-game screenshots. Full English description and changelog are in [docs/CURSEFORGE.md](docs/CURSEFORGE.md).

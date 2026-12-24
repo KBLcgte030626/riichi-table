@@ -5,7 +5,7 @@
 [![License: MIT (code)](https://img.shields.io/badge/license-MIT%20(code)-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.0.6-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
 
-**下载：** [CurseForge](<你的CurseForge项目链接>) · [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) · [问题反馈](https://github.com/KBLcgte030626/riichi-table/issues)
+**下载：** [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) · [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) · [问题反馈](https://github.com/KBLcgte030626/riichi-table/issues)
 
 ![牌桌预览](docs/preview-table.png)
 
@@ -23,7 +23,7 @@
 
 ### 方式一：CurseForge（推荐）
 
-1. 打开 [CurseForge 项目页](<你的CurseForge项目链接>)，下载最新 zip；或在 CurseForge app 中搜索 **Riichi Table**。
+1. 打开 [CurseForge 项目页](https://www.curseforge.com/wow/addons/riichi-table)，下载最新 zip；或在 CurseForge app 中搜索 **Riichi Table**。
 2. **WoW Forever 1.60.1** 用户请选择标记为 **WoW Forever 1.60.1** 的文件。
 3. 在游戏内输入 `/reload`（或重启客户端），确保角色选择界面「插件」里 **雀友日麻 | Riichi Table** 已启用。
 4. 输入 `/mj` 或点击小地图按钮打开界面。
@@ -101,4 +101,4 @@ GitHub Actions 会在 push / PR 时运行完整测试，并在推送 `v*` 标签
 
 ## English quick start
 
-**Riichi Table** is a full four-player Japanese riichi mahjong addon for World of Warcraft (WoW Forever 1.60.1; TOC also lists Retail 12.x interfaces). Download the zip from [CurseForge](<你的CurseForge项目链接>) or [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest), extract it so that `Interface/AddOns/RiichiTable/RiichiTable.toc` exists, enable the addon, and type `/mj`. Code is MIT; tile/table art is provided by the project owner and is not MIT (see [NOTICE.md](NOTICE.md)); fonts are OFL 1.1. Preview images are offline simulated UI renders, not in-game screenshots. Full English description and changelog are in [docs/CURSEFORGE.md](docs/CURSEFORGE.md).
+**Riichi Table** is a full four-player Japanese riichi mahjong addon for World of Warcraft (WoW Forever 1.60.1; TOC also lists Retail 12.x interfaces). Download the zip from [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) or [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest), extract it so that `Interface/AddOns/RiichiTable/RiichiTable.toc` exists, enable the addon, and type `/mj`. Code is MIT; tile/table art is provided by the project owner and is not MIT (see [NOTICE.md](NOTICE.md)); fonts are OFL 1.1. Preview images are offline simulated UI renders, not in-game screenshots. Full English description and changelog are in [docs/CURSEFORGE.md](docs/CURSEFORGE.md).

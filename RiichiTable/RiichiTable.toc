@@ -5,6 +5,7 @@
 ## Notes-zhCN: 与同一队伍或团队的队友一起打日本麻将（立直麻将）。
 ## Author: 雀友日麻
 ## Version: 1.0.6
+## X-Curse-Project-ID: 1899906
 ## SavedVariables: RiichiTableDB
 ## IconTexture: Interface\AddOns\RiichiTable\Media\icon.tga
 ## Category: Mini-Game
