@@ -146,6 +146,8 @@ do
     hands = { s1, s2, s3, s4 }, drawnTile = cid(28, 1), lastDrawSource = "normal",
     liveWall = {}, scores = { 24000, 25000, 25000, 25000 }, riichiSticks = 1,
     roundWind = 0, handNumber = 1, dealerSeat = 1, honba = 0,
+    -- Prior simple discard keeps this fixture an ordinary exhaustive draw (not nagashi mangan).
+    discards = { { { tile = cid(2, 1), tsumogiri = false, riichi = false, called = false } }, {}, {}, {} },
   })
   -- add East to player 1's hand as the tile to discard
   table.insert(g.state.hands[1], cid(28, 1))

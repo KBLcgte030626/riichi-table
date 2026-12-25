@@ -333,9 +333,8 @@ function Result:RefreshHandEnd(res)
       b.score:SetTextColor(newScore < 0 and Theme.C.red[1] or Theme.C.gold[1], newScore < 0 and Theme.C.red[2] or Theme.C.gold[2], newScore < 0 and Theme.C.red[3] or Theme.C.gold[3], 1)
     end
   else
-    -- Exhaustive draw
+    -- Exhaustive draw (including Tenhou-style nagashi mangan settlement)
     self.yakuHeader:Hide()
-    self.title:SetText("流 局")
     local reasonText = {
       kyuushu = "途中流局 · 九种九牌",
       suufon_renda = "途中流局 · 四风连打",
@@ -343,27 +342,45 @@ function Result:RefreshHandEnd(res)
       suukaikan = "途中流局 · 四杠散了",
     }
     local abortive = res.abortive == true or reasonText[res.reason] ~= nil
+    local nagashiSeats = res.nagashiSeats or {}
+    local nagashi = (not abortive) and res.nagashi == true and #nagashiSeats > 0
+    local nagashiSet = {}
+    for i = 1, #nagashiSeats do nagashiSet[nagashiSeats[i]] = true end
+    self.title:SetText(nagashi and "流局满贯" or "流 局")
     local T = #(res.tenpaiList or {})
     if abortive then
       self.subtitle:SetText((reasonText[res.reason] or "途中流局") .. (res.honba > 0 and (" · " .. res.honba .. "本场") or ""))
+    elseif nagashi then
+      self.subtitle:SetText("荒牌流局 · 流局满贯 " .. #nagashiSeats .. " 人 · 听牌 " .. T .. " 人" .. (res.honba > 0 and (" · " .. res.honba .. "本场") or ""))
     else
       self.subtitle:SetText("荒牌流局 · 听牌 " .. T .. " 人 · 不听 " .. (4 - T) .. " 人" .. (res.honba > 0 and (" · " .. res.honba .. "本场") or ""))
     end
     local names = {}
-    for i = 1, #(res.tenpaiList or {}) do names[#names + 1] = ses:GetSeatDisplayName(res.tenpaiList[i]) end
+    if nagashi then
+      for i = 1, #nagashiSeats do names[#names + 1] = ses:GetSeatDisplayName(nagashiSeats[i]) end
+    else
+      for i = 1, #(res.tenpaiList or {}) do names[#names + 1] = ses:GetSeatDisplayName(res.tenpaiList[i]) end
+    end
     if abortive then
       self.drawCenter:SetText("途中流局 · 不支付听牌料")
+    elseif nagashi then
+      self.drawCenter:SetText("流局满贯：" .. table.concat(names, "、"))
     else
       self.drawCenter:SetText(#names > 0 and ("听牌：" .. table.concat(names, "、")) or "无人听牌")
     end
     self.drawCenter:Show()
     if abortive then
       self.summary:SetText("途中流局 · 庄家连庄，本场 +1")
+    elseif nagashi then
+      self.summary:SetText("流局满贯 " .. #nagashiSeats .. " 人 · 满贯自摸清偿（替代听牌料）")
     else
       self.summary:SetText(T == 0 and "无人听牌 · 不支付听牌料" or (T == 4 and "全员听牌 · 不支付听牌料" or ("听牌 " .. T .. " 人 · 不听 " .. (4 - T) .. " 人")))
     end
     local payment
     if abortive then payment = "途中流局不支付听牌料、点数不变；立直供托保留至下一局"
+    elseif nagashi then
+      payment = "按满贯自摸清偿：子 8,000 / 庄 12,000；不计本场棒；供托保留至下一局"
+      if #nagashiSeats > 1 then payment = payment .. "；多人成立分别清算相抵" end
     elseif T == 0 or T == 4 then payment = "本局不进行点数移动；立直供托保留至下一局"
     else
       local gain = math.floor(3000 / T + 0.5); local loss = math.floor(3000 / (4 - T) + 0.5)
@@ -375,7 +392,7 @@ function Result:RefreshHandEnd(res)
       local w = WINDS[(s - st.dealerSeat) % 4 + 1]
       b.name:SetText(w .. " " .. ses:GetSeatDisplayName(s))
       local d = res.deltas[s] or 0
-      local tag = abortive and "途中 " or (res.tenpai[s] and "听牌 " or "不听 ")
+      local tag = abortive and "途中 " or (nagashiSet[s] and "流满 " or (res.tenpai[s] and "听牌 " or "不听 "))
       b.delta:SetText(tag .. signed(d))
       b.delta:SetTextColor(d > 0 and Theme.C.green[1] or (d < 0 and Theme.C.red[1] or Theme.C.muted[1]), d > 0 and Theme.C.green[2] or (d < 0 and Theme.C.red[2] or Theme.C.muted[2]), d > 0 and Theme.C.green[3] or (d < 0 and Theme.C.red[3] or Theme.C.muted[3]), 1)
       local newScore = (res.scoresAfter and res.scoresAfter[s]) or 0

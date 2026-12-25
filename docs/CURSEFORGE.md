@@ -1,4 +1,4 @@
-# CurseForge submission sheet — Riichi Table 1.1.6
+# CurseForge submission sheet — Riichi Table 1.1.7
 
 CurseForge requires **English** for project names and descriptions. Paste the English text below into the project setup form. The Chinese explanations on this page are for you only and are placed after the copy-paste blocks.
 
@@ -18,7 +18,7 @@ CurseForge requires **English** for project names and descriptions. Paste the En
 | Logo | `docs/curseforge-logo.png` (512×512) |
 | Game versions on first file | **WoW Forever 1.60.1** (required); optionally the Retail 12.x versions listed in the TOC. Do not select Classic / Wrath / Titan versions. |
 | Release type | Release |
-| File to upload | `RiichiTable-v1.1.6.zip` from the GitHub Release |
+| File to upload | `RiichiTable-v1.1.7.zip` from the GitHub Release |
 | Source / GitHub | `https://github.com/<your-GitHub-username>/riichi-table` |
 
 ### Screenshots to upload
@@ -37,6 +37,8 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 10. `docs/preview-tenpai.png` — lower-right tenpai wait panel after discarding into a 5s / 8s wait: actual wait tile faces, 听牌 title and 可胡 2 种 count (simulated UI render, not an in-game screenshot)
 11. `docs/preview-tenpai-turn.png` — riichi own turn: 立直 · 超时自动摸切 countdown hint, preserved wait panel and manual-draw info (simulated UI render, not an in-game screenshot)
 12. `docs/preview-tenpai-many.png` — 13-sided kokushi tenpai panel: all 13 wait tiles in the compact two-row layout (simulated UI render, not an in-game screenshot)
+13. `docs/preview-nagashi.png` — nagashi mangan result: dealer noten, seat2 wins 8,000 via mangan-tsumo settlement, winner tag 流满, no noten penalty, sticks retained (simulated UI render, not an in-game screenshot)
+14. `docs/preview-nagashi-multi.png` — simultaneous dealer + nondealer nagashi winners: gross payments net to +8,000 / +4,000 / −6,000 / −6,000 with the multi-winner note (simulated UI render, not an in-game screenshot)
 
 ---
 
@@ -46,13 +48,14 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 **Riichi Table** is a complete four-player Japanese riichi mahjong addon for *World of Warcraft*. Gather friends from the same party or raid around a private table, or practise solo against three computer opponents. Everything runs inside the addon using native WoW addon messages — there is no external server, account or library dependency.
 
-> **Status:** Riichi Table 1.1.6 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment; 9,221 assertions across 17 suites). Live-client verification on WoW Forever 1.60.1 is ongoing: 1.1.1 fixed timer/layout feedback, 1.1.2 made side-river tiles sideways, 1.1.3 starts rivers at the table centre and adds own-hand hover highlighting, 1.1.4 raised all sound effects by +3 dB, 1.1.5 adds a further +3 dB to the wood discard click alone (total +6 dB; calls stay at +3 dB), and 1.1.6 adds automatic riichi tsumogiri on timeout, wait/han hover previews, a lower-right tenpai wait panel, and local-practice minimize auto-pause. Real-client rendering / timing / audio levels should still be confirmed; please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
+> **Status:** Riichi Table 1.1.7 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment; 9,383 assertions across 19 suites). Live-client verification on WoW Forever 1.60.1 is ongoing: 1.1.1 fixed timer/layout feedback, 1.1.2 made side-river tiles sideways, 1.1.3 starts rivers at the table centre and adds own-hand hover highlighting, 1.1.4 raised all sound effects by +3 dB, 1.1.5 adds a further +3 dB to the wood discard click alone (total +6 dB; calls stay at +3 dB), 1.1.6 adds automatic riichi tsumogiri on timeout, wait/han hover previews, a lower-right tenpai wait panel, and local-practice minimize auto-pause, and 1.1.7 adds Tenhou-style nagashi mangan with full result-screen settlement. Real-client rendering / timing / audio levels should still be confirmed; please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
 
 ## Features
 
 - **Complete four-player riichi mahjong rules** — 136 tiles with three red fives, yaku through yakuman, dora / red dora / ura dora / kan dora, riichi declaration, ippatsu, haitei / houtei / rinshan / chankan, furiten (including temporary and riichi furiten), exhaustive draw tenpai payments, honba and riichi sticks, bankruptcy and final ranking. East-only (tonpuusen) and East + South (hanchan) games.
 - **Abortive draws (途中流局)** — 九种九牌 (nine terminals/honors: on your first uninterrupted turn with 9+ distinct terminal/honor types, the action dock offers a 九种九牌 button; bots ignore it), 四风连打 (all four first discards are the same wind with no call), 四家立直 (all four players have declared riichi and the fourth declaration is not won/called) and 四杠散了 (a fourth kan shared by two or more players; chankan, rinshan tsumo and a ron on the rinshan discard take precedence, that discard can only be ronned, otherwise the hand aborts; one player's four kans instead continue toward 四杠子 and disable a fifth kan). Abortive draws pay no noten penalty, leave scores unchanged, keep riichi sticks, repeat the dealer and add one honba. All 41 implemented yaku are charted in the new 役种一览 panel.
-- **Double and stacked yakuman** — 大四喜, 四暗刻单骑, 纯正九莲宝灯 and 国士无双十三面 each count as double yakuman; multiple yakuman add their multipliers (e.g. 大四喜 + 字一色 + 四暗刻单骑 = 5x yakuman, 160,000 ron for a non-dealer). Kazoe yakuman (13+ han) stays single. Regular yakuman not listed above count single (大三元, 小四喜, 字一色, 清老头, 绿一色, 四暗刻 non-tanki, 九莲宝灯 non-pure, 国士无双 single-wait, 四杠子, 天和, 地和). Head-bump (头跳) is kept; nagashi mangan, kiriage mangan and triple-ron abort are not used.
+- **Nagashi mangan (流局满贯 / 流し満貫)** — at an exhaustive draw only (never at abortive draws), any seat whose own river contains at least one discard, consists entirely of terminals and honours (1/9 of each suit or any honour), and has no discard called by another player is awarded a mangan-tsumo payment: 8,000 for a non-dealer (dealer 4,000, other two 2,000 each) or 12,000 for the dealer (4,000 each). The seat's own calls, hand shape, tenpai and furiten do not matter; called discards disqualify. Multiple winners settle simultaneously and net against each other. Following Tenhou / Mahjong Soul draw treatment, the payment replaces the noten penalty completely, adds no honba and leaves riichi sticks on the table; dealer continuation still follows whether the dealer's hand is actually tenpai. The result screen shows 流局满贯, winner names and 流满 tags with net scores.
+- **Double and stacked yakuman** — 大四喜, 四暗刻单骑, 纯正九莲宝灯 and 国士无双十三面 each count as double yakuman; multiple yakuman add their multipliers (e.g. 大四喜 + 字一色 + 四暗刻单骑 = 5x yakuman, 160,000 ron for a non-dealer). Kazoe yakuman (13+ han) stays single. Regular yakuman not listed above count single (大三元, 小四喜, 字一色, 清老头, 绿一色, 四暗刻 non-tanki, 九莲宝灯 non-pure, 国士无双 single-wait, 四杠子, 天和, 地和). Head-bump (头跳) is kept; kiriage mangan and triple-ron abort are not used. Nagashi mangan uses the draw-style settlement described in its own bullet above.
 - **Play with friends** — create a room, share it with your party / raid, take seats or spectate. The host is authoritative; host migration, reconnection sync, disconnect auto-play and bot-fill for empty seats are built in. All seated players need the addon; spectators only see public information.
 - **Practice and bot fill** — start solo practice instantly against three AI players, or fill empty online seats with bot players at game start.
 - **All calls in a large floating action dock** — self-draw, riichi / cancel riichi, closed kan, added kan, ron, pon, open kan, each possible chi sequence and pass are presented as large buttons or real tile-combination cards above your hand. One or two choices sit in a compact panel in the lower-right blank felt without covering the discard river; three or more expand into a wide dock.
@@ -73,7 +76,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 ## Installation
 
-1. Download `RiichiTable-v1.1.6.zip` from the **Files** tab.
+1. Download `RiichiTable-v1.1.7.zip` from the **Files** tab.
 2. Extract it into your WoW client's `Interface/AddOns/` folder so that the resulting path is:
    `<World of Warcraft>/_forever_/Interface/AddOns/RiichiTable/RiichiTable.toc`
    (For a Retail 12.x client use that client's `Interface/AddOns/` folder.)
@@ -124,7 +127,7 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 
 - **Multiplayer requires everyone seated at the table to install and enable Riichi Table.** Addon messages cannot be sent in encounters, dungeons, raids, battlegrounds/arenas or other restricted contexts; play from a safe open-world / city area.
 - **Trusted groups only:** the host client is authoritative and there is no central server or anti-cheat. Play with friends you trust. Full game state is synced to seated clients so they can display the table and reconnect. Seeds are broadcast to clients for reproducible sync; the addon cannot detect a host that cherry-picks seeds before broadcasting.
-- **Rules scope:** implemented abortive draws are 九种九牌, 四风连打, 四家立直 and 四杠散了. Head-bump remains in force. Nagashi mangan (流局满贯), kiriage mangan (切上满贯) and triple-ron abort are not used. See `docs/RULES.md` for exact timings and yakuman multipliers.
+- **Rules scope:** implemented abortive draws are 九种九牌, 四风连打, 四家立直 and 四杠散了. Head-bump remains in force. Nagashi mangan (流局满贯) is supported with Tenhou/Mahjong Soul draw-style settlement (replaces noten penalty, mangan tsumo payments with no honba or direct riichi-stick award, dealer continuation follows actual tenpai). Kiriage mangan (切上满贯) and triple-ron abort are not used. See `docs/RULES.md` for exact conditions, timing and settlement details.
 - **Discussion of private decisions:** the random post-discard delay hides whether a call is available at the moment of discard and non-claimers see no call UI or clock. If a claim window opens and a human player thinks longer than their fresh 5-second short window, the table waits only within that player's remaining per-hand long allowance; once the allowance is spent, a later call window can last only 5 seconds.
 - **Platform:** interfaces 16001 and 12.x as listed in the TOC. This is a fan-made addon and is not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft is a trademark of Blizzard Entertainment.
 
@@ -139,7 +142,14 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 
 ---
 
-## 3. Changelog for version 1.1.6
+## 3. Changelog for version 1.1.7
+
+### 1.1.7
+
+- **Nagashi mangan (流局满贯 / 流し満貫):** established at exhaustive draw only when a seat has at least one discard, every tile in its own river is a terminal or honour (1/9 or honour; red fives and simples disqualify), and none of its discards was called by another player. The player's own calls/melds, hand shape, tenpai and furiten are irrelevant; abortive draws never count. `Game:isNagashiMangan` exposes the check.
+- **Settlement:** Tenhou / Mahjong Soul draw-style payment as a mangan tsumo: non-dealer 8,000 (4,000 from dealer + 2,000 from each other non-dealer), dealer 12,000 (4,000 from each). Multiple winners settle independently and net against each other. It replaces the noten penalty entirely, adds no honba and leaves riichi sticks on the table; dealer continuation still depends on the dealer's actual tenpai and honba updates as on a normal exhaustive draw. Tobi is checked after payment. Result data adds nagashi / nagashiSeats / nagashiDetails; deltas and scoresAfter are net.
+- **Result screen / previews:** displays 流局满贯 title, winner/tenpai counts, winner names, 满贯自摸清偿 summary, payment note (no honba, sticks retained, multi-winner netting), and 流满 tags with net deltas. Ordinary exhaustive and abortive result screens are unchanged. Added docs/preview-nagashi.png and docs/preview-nagashi-multi.png.
+- **Tests:** added tests/nagashi_tests.lua (127) and tests/ui_nagashi_test.lua (35); full offline matrix is now 19 suites and 9,383 passing assertions. The legacy ordinary-draw game test fixture now includes a prior simple discard so it remains a normal exhaustive draw. Help panel, README, docs/RULES.md (section 15) and these notes updated.
 
 ### 1.1.6
 
@@ -230,6 +240,7 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 - 不要直接使用 WoW 客户端原声、角色台词、游戏音乐或模仿特定 WoW 配音演员；本版语音是 VOICEVOX 合成，不是 WoW 原版，也不是暴雪官方种族配音。
 - VOICEVOX 的要求是**保留署名**：项目说明/README/在线 Credits 必须出现 `VOICEVOX:玄野武宏`、`VOICEVOX:雀松朱司`、`VOICEVOX:白上虎太郎`、`VOICEVOX:四国めたん`、`VOICEVOX:九州そら`、`VOICEVOX:中国うさぎ`、`VOICEVOX:東北ずん子`、`VOICEVOX:ずんだもん`；不署名商用在部分条款下需另行付费/申请。`Media/Sounds/VOICE_CREDITS.txt` 与 `VOICEVOX_MODEL_TERMS.txt` 必须随 zip 分发。
 - VirVox（玄野武宏、雀松朱司、白上虎太郎）与ずん子PJ（四国めたん、九州そら、中国うさぎ、東北ずん子、ずんだもん）允许商用/非商用但各有禁止用途（政治/宗教、虚假信息、侵权、名誉损害等）；本项目为免费非政治麻将插件，不要拿语音去制作政治/虚假/侵权内容。青山龍星因商业/事业主事前申请条件未纳入。
+- 1.1.7 更新：补上流局满贯（天凤 / 雀魂式）：荒牌流局时自己牌河弃牌全为幺九牌且均未被鸣即成立；自己的鸣牌/手牌形状/听牌与否不影响，途中流局不成立，被鸣过的弃牌取消资格。每名成立者按满贯自摸收点（子 8000：庄 4000+另两家各 2000；庄 12000：三家各 4000），多人成立分别结算并相抵；替代听牌料、不计本场棒、立直供托保留；庄家是否连庄仍按实际听牌决定。结算画面新增「流局满贯」标题、成立者、流满标签与净收支。新增测试 127+35 项，总计 19 套 9,383 项通过；新增预览 preview-nagashi.png / preview-nagashi-multi.png。
 - 1.1.6 更新：立直后仍走 5 秒短考 + 本局剩余 20 秒长考，倒计时到期自动摸切刚摸到的牌，自摸/暗杠仍需手点，超时不会自动和牌或开杠（UI 提示「立直 · 超时自动摸切」）。听牌悬停提示列出所听牌与每种牌的荣和/自摸番数，可立直时注明立直 +1 / 两立直 +2，不泄露未翻开的里宝牌；听牌后右下空白区显示真实牌面的等待面板（1–8 张单行、9–13 张双行），有操作台时让位。单机练习不设单独暂停按钮：用右上角「—」或 /mj 收起即自动暂停全部计时/电脑行动/结算推进，重新打开从原剩余时间继续，在线房间不受影响。新增 4 个测试文件共 273 项断言，总计 9,221 项通过；新增预览 preview-tenpai.png / preview-tenpai-turn.png / preview-tenpai-many.png。
 - 1.1.5 更新：出牌木击声再单独 +3 dB（叠加 1.1.4 的 +3 dB 后相对源录音共 +6 dB；均值约 −22.3 dB、峰值约 −1.1 dB，无削波）；48 条语音保持 +3 dB 不变。
 - 1.1.4 更新：全部音效基础响度提高约 +3 dB（木击声经 ffmpeg +3 dB 重新母带并编码为 MP3；48 条 VOICEVOX 语音用生成脚本的 +3 dB 母带增益与软限幅重新生成；平均 mean 从约 −14.9 到 −12.0 dB）；仍走 SFX 通道并受游戏音效滑杆控制；`CREDITS.txt` / `NOTICE.md` 已按 CC BY 4.0 注明木击声被修改。

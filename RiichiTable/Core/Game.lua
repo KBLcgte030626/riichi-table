@@ -943,6 +943,23 @@ function Game:finishWin(info)
   return true
 end
 
+-- 流局满贯 (nagashi mangan), Tenhou/Mahjong Soul style:
+-- at an exhaustive draw, a seat with at least one discard establishes it when
+-- every tile in its own river is a terminal or honour and none of those discards
+-- was called by another player. The seat's own calls and its hand shape do not
+-- matter; called discards disqualify. Abortive draws never count.
+function Game:isNagashiMangan(seat)
+  local st = self.state
+  local list = st and st.discards and st.discards[seat]
+  if not list or #list == 0 then return false end
+  for i = 1, #list do
+    local e = list[i]
+    if e.called then return false end
+    if not Hand.isTerminalOrHonor(Hand.typeOf(e.tile)) then return false end
+  end
+  return true
+end
+
 function Game:finishDraw(reason)
   local st = self.state
   reason = reason or "exhaustive"
@@ -957,7 +974,33 @@ function Game:finishDraw(reason)
   end
   local T = #tenpaiList
   local deltas = { 0, 0, 0, 0 }
-  if not abortive and (T == 1 or T == 2 or T == 3) then
+  -- Nagashi mangan is a special exhaustive-draw result, not an abortive one.
+  local nagashiSeats, nagashiDetails = {}, {}
+  if not abortive and reason == "exhaustive" then
+    for s = 1, 4 do
+      if self:isNagashiMangan(s) then nagashiSeats[#nagashiSeats + 1] = s end
+    end
+  end
+  local nagashi = #nagashiSeats > 0
+  if not abortive and nagashi then
+    -- Treat every qualifying seat as winning a mangan tsumo: non-dealer gets
+    -- 2000/2000/4000 (8000 total), dealer gets 4000 from each (12000). Multiple
+    -- qualifiers settle against each other; net deltas are summed. Draw-style:
+    -- honba, riichi sticks and ordinary noten penalties are not applied here.
+    for _, w in ipairs(nagashiSeats) do
+      local isDealer = (w == st.dealerSeat)
+      local pays = {}
+      for s = 1, 4 do
+        if s ~= w then
+          local pay = (isDealer or s == st.dealerSeat) and 4000 or 2000
+          pays[s] = pay
+          deltas[s] = deltas[s] - pay
+          deltas[w] = deltas[w] + pay
+        end
+      end
+      nagashiDetails[#nagashiDetails + 1] = { seat = w, isDealer = isDealer, total = isDealer and 12000 or 8000, pays = pays }
+    end
+  elseif not abortive and (T == 1 or T == 2 or T == 3) then
     local gain = math.floor(3000 / T + 0.5)
     local loss = math.floor(3000 / (4 - T) + 0.5)
     for s = 1, 4 do
@@ -967,6 +1010,7 @@ function Game:finishDraw(reason)
   for s = 1, 4 do st.scores[s] = st.scores[s] + deltas[s] end
   local res = {
     type = "draw", reason = reason, abortive = abortive, tenpai = tenpai, tenpaiList = tenpaiList,
+    nagashi = nagashi, nagashiSeats = nagashiSeats, nagashiDetails = nagashiDetails,
     deltas = deltas, scoresAfter = Util.copy(st.scores), honba = st.honba, riichiSticks = st.riichiSticks,
     doraIndicators = Util.copy(st.doraIndicators),
   }
@@ -976,6 +1020,8 @@ function Game:finishDraw(reason)
   st.phase = "handEnd"
   st.turnSeat = nil
   st.drawnTile = nil
+  -- Draw treatment: dealer continues only when tenpai (same as an ordinary
+  -- exhaustive draw), and honba increments through planNext.
   res.next = self:planNext(abortive or (tenpai[st.dealerSeat] and true or false))
   return true
 end
