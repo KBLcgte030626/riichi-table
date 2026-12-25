@@ -10,9 +10,10 @@ tile_click.mp3 — used for tile discard cues
            https://creativecommons.org/licenses/by/4.0/
 
   Changes: renamed to tile_click.mp3 for bundling and its base loudness raised
-  by +3 dB (volume gain) with ffmpeg, then re-encoded as MP3 (44.1 kHz stereo)
-  for the addon. The source recording is otherwise unchanged. This is the
-  Freesound high-quality preview MP3 transcode:
+  with ffmpeg: +3 dB in addon 1.1.4, then a further +3 dB for the discard click
+  alone in 1.1.5 (total +6 dB vs the source preview), re-encoded as MP3
+  (44.1 kHz stereo) for the addon. The source recording is otherwise unchanged.
+  This is the Freesound high-quality preview MP3 transcode:
   https://cdn.freesound.org/previews/885/885316_19476164-hq.mp3
 
 CC BY 4.0 permits copying, redistribution and adaptation for any purpose,

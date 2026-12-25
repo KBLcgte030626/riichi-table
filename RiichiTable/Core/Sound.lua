@@ -14,11 +14,15 @@ Sound.ASSETS = {
 }
 
 -- WoW's PlaySoundFile(path, channel) has no per-sound volume argument, so the
--- base loudness boost is baked into the bundled audio itself: since 1.1.4 the
--- wood click and all 48 VOICEVOX call clips carry a +3 dB master gain (voice
--- peaks are soft-limited; the wood click still has headroom). Playback remains
--- on the client SFX channel and respects the game's sound-effects slider.
+-- base loudness boost is baked into the bundled audio itself. Since 1.1.4 the
+-- wood click and all 48 VOICEVOX call clips carry a shared +3 dB master gain
+-- (voice peaks soft-limited). Since 1.1.5 the wood click alone gets a further
+-- +3 dB (total +6 dB vs the source preview; mean about -22.3 dB, peak -1.1 dB),
+-- while voice clips keep the +3 dB setting. Playback remains on the client SFX
+-- channel and respects the game's sound-effects slider.
 Sound.BASE_GAIN_DB = 3.0
+Sound.DISCARD_EXTRA_GAIN_DB = 3.0
+Sound.DISCARD_TOTAL_GAIN_DB = 6.0
 
 -- VOICEVOX call voices (generated with VOICEVOX CORE 0.17.1; audio only, not models).
 -- Credit strings follow the official VOICEVOX VVM README. See VOICE_CREDITS.txt.

@@ -35,7 +35,7 @@
   - 来源：https://freesound.org/people/zenosounds/sounds/885316/
   - 作者主页：https://freesound.org/people/zenosounds/
   - 许可证：**Creative Commons Attribution 4.0 International（CC BY 4.0）** — https://creativecommons.org/licenses/by/4.0/
-  - 修改说明：改名为 `tile_click.mp3` 以便打包，并将基础响度提高 **+3 dB**（ffmpeg 音量增益后重新编码为 MP3 44.1kHz 立体声）；除响度外源录音未改。使用的是 Freesound 高质量预览转档（MP3 128 kbps）：https://cdn.freesound.org/previews/885/885316_19476164-hq.mp3
+  - 修改说明：改名为 `tile_click.mp3` 以便打包，并将基础响度提高：1.1.4 全部音效 **+3 dB**，1.1.5 又仅对出牌木击声再加 **+3 dB**（相对源预览共 **+6 dB**，均值约 −28.3 → −22.3 dB、峰值约 −7.1 → −1.1 dB；ffmpeg 音量增益后重新编码为 MP3 44.1kHz 立体声）；除响度外源录音未改。使用的是 Freesound 高质量预览转档（MP3 128 kbps）：https://cdn.freesound.org/previews/885/885316_19476164-hq.mp3
   - 随插件附带完整署名与许可证链接：`RiichiTable/Media/Sounds/CREDITS.txt`。
 - CC BY 4.0 允许复制、再分发、修改及商业使用，但必须保留署名、许可证链接并说明是否修改；不得暗示作者或 Freesound 为本插件背书。
 - 正常弃牌时播放木击声；立直宣言时由立直语音取代木击声，避免同一 SFX 通道同时起两个声音。

@@ -1,4 +1,4 @@
-# CurseForge submission sheet — Riichi Table 1.1.4
+# CurseForge submission sheet — Riichi Table 1.1.5
 
 CurseForge requires **English** for project names and descriptions. Paste the English text below into the project setup form. The Chinese explanations on this page are for you only and are placed after the copy-paste blocks.
 
@@ -18,7 +18,7 @@ CurseForge requires **English** for project names and descriptions. Paste the En
 | Logo | `docs/curseforge-logo.png` (512×512) |
 | Game versions on first file | **WoW Forever 1.60.1** (required); optionally the Retail 12.x versions listed in the TOC. Do not select Classic / Wrath / Titan versions. |
 | Release type | Release |
-| File to upload | `RiichiTable-v1.1.4.zip` from the GitHub Release |
+| File to upload | `RiichiTable-v1.1.5.zip` from the GitHub Release |
 | Source / GitHub | `https://github.com/<your-GitHub-username>/riichi-table` |
 
 ### Screenshots to upload
@@ -43,7 +43,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 **Riichi Table** is a complete four-player Japanese riichi mahjong addon for *World of Warcraft*. Gather friends from the same party or raid around a private table, or practise solo against three computer opponents. Everything runs inside the addon using native WoW addon messages — there is no external server, account or library dependency.
 
-> **Status:** Riichi Table 1.1.4 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment). Live-client verification on WoW Forever 1.60.1 is ongoing: 1.1.1 fixed timer/layout feedback from live testing, 1.1.2 made the side-river tiles visibly sideways, 1.1.3 starts all four rivers at the table centre and adds own-hand hover highlighting, and 1.1.4 raises the base loudness of every bundled sound effect by +3 dB. Real-client rendering / timing / audio levels should still be confirmed; please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
+> **Status:** Riichi Table 1.1.5 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment). Live-client verification on WoW Forever 1.60.1 is ongoing: 1.1.1 fixed timer/layout feedback, 1.1.2 made side-river tiles sideways, 1.1.3 starts rivers at the table centre and adds own-hand hover highlighting, 1.1.4 raised all sound effects by +3 dB, and 1.1.5 adds a further +3 dB to the wood discard click alone (total +6 dB; calls stay at +3 dB). Real-client rendering / timing / audio levels should still be confirmed; please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
 
 ## Features
 
@@ -59,7 +59,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 - **Readable tiles and dora markers** — bold, enlarged tile faces on a custom table, with a gold "宝" corner badge on every tile that counts as dora (dora, red fives and ura dora on a riichi win). Red fives also keep their red seal.
 - **Private call decisions** — other players' call choices no longer show "waiting for other players", "calling", or a countdown. In online games every discard is followed by a host-timed random 1–3 second pause before the call window or the next draw is revealed, so the pause itself does not tell observers whether anyone could call. A call's consideration clock starts only after that reveal, is charged to that player's per-hand long allowance, and is shown only to the player who actually has a call choice.
 - **Fresh multi-entropy seeds and unbiased dealing** — every new hand generates a fresh 31-bit seed (1..2147483646) from optional client-side entropy (high-resolution time, system/local/server time, player GUID, realm/name/locale/region/build, `math.random` and a rolling counter) mixed through a text hash and chained Park–Miller rounds. Fisher–Yates shuffling and the random first dealer use rejection sampling instead of modulo so every result is strictly uniform over the stream; deals and the first dealer are no longer clock-only or modulo-biased. The seed is still broadcast with the hand so every client reproduces the same deal for sync/verification; `/mj seed` shows the current seed and hand number. This is well-mixed pseudo-randomness (addon sandbox has no OS CSPRNG), not anti-collusion protection against a malicious host.
-- **Soft wood discard click** — every discard, including computer players' discards, plays a short soft wood click through the SFX channel (respects the game sound-effects volume). Since 1.1.4 its base loudness is boosted by +3 dB (re-mastered and re-encoded; measured mean about −28.3 → −25.3 dB, peak −7.1 → −4.1 dB). Sound is on by default and can be toggled with the 音效 button at the bottom of the help panel or `/mj sound`; `/mj sound test` previews the click.
+- **Soft wood discard click** — every discard, including computer players' discards, plays a short soft wood click through the SFX channel (respects the game sound-effects volume). Since 1.1.4 all sounds carry a +3 dB base boost, and 1.1.5 adds another +3 dB to the discard click alone: the wood click now has +6 dB total versus the source preview (measured mean about −28.3 → −22.3 dB, peak −7.1 → −1.1 dB; no clipping, still headroom). Sound is on by default and can be toggled with the 音效 button at the bottom of the help panel or `/mj sound`; `/mj sound test` previews the click.
 - **VOICEVOX Japanese call voices with automatic race + gender casting** — eight original voice presets announce chi (チー), pon (ポン), kan (カン), riichi (リーチ), ron (ロン) and tsumo (ツモ). The default **auto** mode reads the public in-game race and sex of each seated party/raid character (`UnitRace` / `UnitSex`) and chooses a fitting preset from a 26-race style table: for example Human male → bright young man 玄野武宏, Human female → clear woman 四国めたん; Night Elf female → elegant 九州そら; Gnome male → boyish 白上虎太郎; Gnome female → high ずんだもん; Orc male → calm 雀松朱司; Blood Elf female → 九州そら. All mappings are listed in `docs/VOICES.md` in the repository. No extra network message is needed. If race/sex is unavailable (bot/offline/spectator seat, unknown future race, or a restricted secret value), it falls back to seat rotation: Dealer 玄野武宏, South 四国めたん, West 雀松朱司, North 九州そら. You can override auto with `/mj voice ensemble`, `/mj voice 1`–`8`, or `/mj voice off` (keeping the wood click). The voices are synthesized with VOICEVOX and are original style matches — not official or imitation Blizzard race/character or actor voices. Since 1.1.4 all 48 call clips are regenerated with a shared +3 dB base-gain stage and a soft peak limiter, raising their average mean level from about −14.9 to −12.0 dB while keeping peaks near full scale without hard clipping.
 - **Top-right UI zoom** — adjust the whole window from 60% to 150% with the `−` / `UI%` / `+` controls in the header or `/mj scale 80`; click `UI%` to reset to 100%. The percentage is saved across hide/show, adapts automatically to the current resolution's fitting limit (e.g. 148% on 1920x1080, 100% on 1024x768, about 103% on 1366x768) and recomputes on display/UI-scale changes.
 - **役种一览 illustrated yaku encyclopedia** — a new button at the bottom of the help panel (or `/mj yaku`) opens a separate 11-page, 41-entry guide covering every implemented yaku, with name, han tag, text description and a complete example hand drawn with the real tile faces (including 15- and 18-tile kan examples). Previous/next buttons wrap around; closing returns to the help panel.
@@ -67,7 +67,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 ## Installation
 
-1. Download `RiichiTable-v1.1.4.zip` from the **Files** tab.
+1. Download `RiichiTable-v1.1.5.zip` from the **Files** tab.
 2. Extract it into your WoW client's `Interface/AddOns/` folder so that the resulting path is:
    `<World of Warcraft>/_forever_/Interface/AddOns/RiichiTable/RiichiTable.toc`
    (For a Retail 12.x client use that client's `Interface/AddOns/` folder.)
@@ -127,13 +127,18 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 - **Code:** MIT License (see `LICENSE` / `LICENSE.txt` inside the zip). Original Lua rules engine, network layer, UI and tools by the Riichi Table contributors.
 - **Tile, table and riichi-stick art:** provided by the project owner and bundled with permission; these assets are **not** covered by the MIT license (see `NOTICE.md`).
 - **Fonts:** RiichiSans is a subset of Noto Sans SC (Google / Adobe), modified and renamed under the SIL Open Font License 1.1; the full license is bundled as `OFL-NotoSansSC.txt`.
-- **Sound:** `UI Click Soft Wood V04` by **zenosounds** — https://freesound.org/people/zenosounds/sounds/885316/ — licensed under **Creative Commons Attribution 4.0 International (CC BY 4.0)**, https://creativecommons.org/licenses/by/4.0/. Bundled as `Media/Sounds/tile_click.mp3` (Freesound high-quality preview; renamed and adapted by +3 dB gain then re-encoded as MP3 44.1 kHz stereo; source recording otherwise unchanged). This sound is **not** covered by the MIT license; full attribution is in `Media/Sounds/CREDITS.txt`. No endorsement by zenosounds or Freesound is implied. No World of Warcraft voice lines, music or actor voices are bundled.
+- **Sound:** `UI Click Soft Wood V04` by **zenosounds** — https://freesound.org/people/zenosounds/sounds/885316/ — licensed under **Creative Commons Attribution 4.0 International (CC BY 4.0)**, https://creativecommons.org/licenses/by/4.0/. Bundled as `Media/Sounds/tile_click.mp3` (Freesound high-quality preview; renamed and adapted by +3 dB gain in 1.1.4 plus a further +3 dB click-only gain in 1.1.5 — +6 dB total — re-encoded as MP3 44.1 kHz stereo; source recording otherwise unchanged). This sound is **not** covered by the MIT license; full attribution is in `Media/Sounds/CREDITS.txt`. No endorsement by zenosounds or Freesound is implied. No World of Warcraft voice lines, music or actor voices are bundled.
 - **VOICEVOX call voices:** synthesized with VOICEVOX CORE 0.17.1 and official voice models 0.17.1. No VOICEVOX software, runtime or `.vvm` model files are bundled; only the generated OGG recordings in `Media/Sounds/Voices/` are included. All 48 recordings carry a shared +3 dB base-gain stage with a soft peak limiter (see `tools/generate_voice_calls.py`). Required credits: **VOICEVOX:玄野武宏**, **VOICEVOX:雀松朱司**, **VOICEVOX:白上虎太郎**, **VOICEVOX:四国めたん**, **VOICEVOX:九州そら**, **VOICEVOX:中国うさぎ**, **VOICEVOX:東北ずん子**, **VOICEVOX:ずんだもん**. VOICEVOX and the respective voice libraries remain the property of their projects and voice providers; no endorsement is implied. Commercial/non-commercial use is permitted under their terms with credit: VOICEVOX terms https://voicevox.hiroshiba.jp/term/ ; Zunko project sound guidelines (四国めたん, 九州そら, 中国うさぎ, 東北ずん子, ずんだもん) https://zunko.jp/con_ongen_kiyaku.html ; VirVox Project terms (玄野武宏, 雀松朱司, 白上虎太郎) https://www.virvoxproject.com/voicevoxの利用規約 . These recordings are Japanese game-call exclamations, not copied from any existing game, anime, actor or voice-actor performance. **No World of Warcraft original voice lines, music, game audio or actor voices are bundled.** They are not official Blizzard race voices and should not be presented as such. Full credits, conditions and the official model terms are bundled as `Media/Sounds/VOICE_CREDITS.txt` and `Media/Sounds/VOICEVOX_MODEL_TERMS.txt`. These voices are **not** covered by the MIT license.
 - **Other UI art:** original, programmatically drawn by `tools/generate_assets.py`.
 
 ---
 
-## 3. Changelog for version 1.1.4
+## 3. Changelog for version 1.1.5
+
+### 1.1.5
+
+- **Discard wood click gets an extra +3 dB by itself:** on top of the +3 dB shared boost from 1.1.4, `tile_click.mp3` was raised by another +3 dB and re-encoded (total +6 dB vs the original Freesound preview). Measured mean volume is about −22.3 dB (was −25.3 dB in 1.1.4, source −28.3 dB) and peak about −1.1 dB (was −4.1 dB, source −7.1 dB), so the click is clearly more present without clipping. The 48 VOICEVOX call clips are unchanged from 1.1.4 (still +3 dB).
+- `Sound.DISCARD_EXTRA_GAIN_DB = 3.0` and `Sound.DISCARD_TOTAL_GAIN_DB = 6.0` document the click-only treatment; credits updated to describe the total +6 dB adaptation. Sound tests are now 255 (8,948 offline assertions total).
 
 ### 1.1.4
 
@@ -211,6 +216,7 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 - 不要直接使用 WoW 客户端原声、角色台词、游戏音乐或模仿特定 WoW 配音演员；本版语音是 VOICEVOX 合成，不是 WoW 原版，也不是暴雪官方种族配音。
 - VOICEVOX 的要求是**保留署名**：项目说明/README/在线 Credits 必须出现 `VOICEVOX:玄野武宏`、`VOICEVOX:雀松朱司`、`VOICEVOX:白上虎太郎`、`VOICEVOX:四国めたん`、`VOICEVOX:九州そら`、`VOICEVOX:中国うさぎ`、`VOICEVOX:東北ずん子`、`VOICEVOX:ずんだもん`；不署名商用在部分条款下需另行付费/申请。`Media/Sounds/VOICE_CREDITS.txt` 与 `VOICEVOX_MODEL_TERMS.txt` 必须随 zip 分发。
 - VirVox（玄野武宏、雀松朱司、白上虎太郎）与ずん子PJ（四国めたん、九州そら、中国うさぎ、東北ずん子、ずんだもん）允许商用/非商用但各有禁止用途（政治/宗教、虚假信息、侵权、名誉损害等）；本项目为免费非政治麻将插件，不要拿语音去制作政治/虚假/侵权内容。青山龍星因商业/事业主事前申请条件未纳入。
+- 1.1.5 更新：出牌木击声再单独 +3 dB（叠加 1.1.4 的 +3 dB 后相对源录音共 +6 dB；均值约 −22.3 dB、峰值约 −1.1 dB，无削波）；48 条语音保持 +3 dB 不变。
 - 1.1.4 更新：全部音效基础响度提高约 +3 dB（木击声经 ffmpeg +3 dB 重新母带并编码为 MP3；48 条 VOICEVOX 语音用生成脚本的 +3 dB 母带增益与软限幅重新生成；平均 mean 从约 −14.9 到 −12.0 dB）；仍走 SFX 通道并受游戏音效滑杆控制；`CREDITS.txt` / `NOTICE.md` 已按 CC BY 4.0 注明木击声被修改。
 - 1.1.3 更新：四家牌河全部改为先贴桌心再向各自方向延伸（对家第一行贴桌心 y230 向上，自己第一行贴桌心 y440 向下；左右仍内侧列先填）；新增手牌悬停辅助：悬停自己手牌时，所有牌河与公开副露中同牌种变灰（去色+灰），同花色循环旁张（1↔9）变淡黄；字牌只灰同字牌；手牌本身、宝牌指示牌/角标、立直标记不受影响。
 - 1.1.2 修复：上家 / 下家牌河真正横放——牌面旋转 90° 成 37×28 横牌（左家顺时针、右家逆时针，镜像面向各自座位；使用新 `Media/tiles_river.tga`，按 `tools/build_river_atlas.py` 从 `tiles.tga` 派生）；布局改为靠桌心内侧列先填、每列自下而上，外侧第二列从底部对齐。即使只有一列 1～6 张也明显是侧向横牌。自己 / 对家与其余牌面保持原竖向图集。

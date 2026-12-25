@@ -18,6 +18,7 @@ do
   local player = Sound.new({ db = db, play = function(path, channel) played[#played + 1] = { path, channel }; return true end })
   check(player:IsEnabled() == true, "sound enabled by default")
   check(Sound.BASE_GAIN_DB == 3.0, "bundled sound base gain is documented as +3 dB", tostring(Sound.BASE_GAIN_DB))
+  check(Sound.DISCARD_EXTRA_GAIN_DB == 3.0 and Sound.DISCARD_TOTAL_GAIN_DB == 6.0, "wood click carries a further +3 dB (total +6 dB) while calls stay at +3 dB", tostring(Sound.DISCARD_EXTRA_GAIN_DB) .. "/" .. tostring(Sound.DISCARD_TOTAL_GAIN_DB))
   check(player:GetVoiceSetting() == "auto", "voice auto-by-race/sex by default")
   check(db.sound == nil and db.voice == nil, "defaults are not written until changed")
 
