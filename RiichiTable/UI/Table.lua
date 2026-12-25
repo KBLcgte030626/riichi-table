@@ -210,6 +210,16 @@ function Table:Build(app)
     self.claimButtons[i] = b
   end
 
+  -- Tenpai wait panel: shown in the lower-right compact blank-felt slot when
+  -- it is not occupied by an action/claim dock. Wait tile faces are drawn into
+  -- the tile pool above this compact-dock background. Hidden until needed.
+  self.tenpaiBg = Theme.Tex(view, "BACKGROUND", "action_dock_compact.tga", DOCK_COMPACT_X, DOCK_COMPACT_Y, DOCK_COMPACT_W, DOCK_COMPACT_H)
+  self.tenpaiTitle = Theme.Label(view, "听牌", "BOLD", 16, Theme.C.goldBright, 628, 477, 76, 18, "LEFT", "MIDDLE")
+  self.tenpaiCount = Theme.Label(view, "", "REGULAR", 11, Theme.C.muted, 704, 477, 138, 18, "RIGHT", "MIDDLE")
+  self.tenpaiBg:Hide(); self.tenpaiTitle:Hide(); self.tenpaiCount:Hide()
+  self.tenpaiShown = false
+  self.tenpaiWaits = {}
+
   self.pool = Widgets.TilePool(view, 6, 240)
   self.riichiMode = false
   self.timerKey = nil
@@ -740,15 +750,49 @@ function Table:Refresh()
       local clickable = canDiscard or canRiichi
       local action = canRiichi and riichiSet[id] or discardSet[id]
       local lines = {}
+      local myDiscardTurn = st.phase == "discard" and st.turnSeat == mySeat
+      local tileType = Hand.typeOf(id)
+      local hovered = self.hoverType == tileType
+      local waitInfo = nil
+      -- Wait/han scoring is only needed for the tile currently under the mouse
+      -- (hovering sets hoverType and refreshes this tile's tooltip data), keeping
+      -- normal table refreshes cheap.
+      if hovered and myDiscardTurn and (canDiscard or (self.riichiMode and canRiichi)) and ses.game.getDiscardWaitInfo then
+        waitInfo = ses.game:getDiscardWaitInfo(mySeat, id)
+      end
+      local function appendWaitHints(info)
+        if not info or #info.waits == 0 then return false end
+        lines[#lines + 1] = "打出后听：" .. Hand.waitsNames(info.waits, "、")
+        local ronParts, tsumoParts = {}, {}
+        for wi = 1, #info.waits do
+          local nm = TILES[info.waits[wi]] and TILES[info.waits[wi]].name or "?"
+          local re, te = info.ron[wi], info.tsumo[wi]
+          ronParts[#ronParts + 1] = nm .. " " .. ((re and re.label) or "无役")
+          tsumoParts[#tsumoParts + 1] = nm .. " " .. ((te and te.label) or "无役")
+        end
+        lines[#lines + 1] = "荣和番数：" .. table.concat(ronParts, "、")
+        lines[#lines + 1] = "自摸番数：" .. table.concat(tsumoParts, "、")
+        if riichiSet[id] then
+          -- A first uncalled turn is double riichi (+2); otherwise riichi adds +1.
+          local bonus = ((not st.anyCall) and (not st.hasDiscarded[mySeat])) and 2 or 1
+          lines[#lines + 1] = "立直后各 +" .. bonus .. " 番（另计一发、里宝牌）"
+        elseif (st.riichi[mySeat] or 0) > 0 then
+          lines[#lines + 1] = "（以上未计里宝牌）"
+        end
+        return true
+      end
       if self.riichiMode then
-        if canRiichi then lines[#lines + 1] = "点击立直并打出此牌" else lines[#lines + 1] = "不能以此牌立直" end
+        if canRiichi then
+          lines[#lines + 1] = "点击立直并打出此牌"
+          appendWaitHints(waitInfo)
+        else
+          lines[#lines + 1] = "不能以此牌立直"
+        end
       elseif canDiscard then
         lines[#lines + 1] = "点击打出"
-        -- show waits after discard when it is our turn
-        if st.phase == "discard" and st.turnSeat == mySeat then
-          local c = Hand.idsToCounts(st.hands[mySeat]); c[Hand.typeOf(id)] = c[Hand.typeOf(id)] - 1
-          local waits = Hand.getWaits(c, meldCountAll)
-          if #waits > 0 then lines[#lines + 1] = "打出后听：" .. Hand.waitsNames(waits, "、") else lines[#lines + 1] = "打出后不听牌" end
+        -- Show winning tiles and ron/tsumo han when this discard reaches tenpai.
+        if myDiscardTurn then
+          if not appendWaitHints(waitInfo) then lines[#lines + 1] = "打出后不听牌" end
         end
       else
         lines[#lines + 1] = st.riichi[mySeat] > 0 and "立直中：仅能摸切刚摸到的牌" or "当前不能打出此牌"
@@ -822,10 +866,14 @@ function Table:Refresh()
       local a = kakanList[i]
       specs[#specs + 1] = { text = "加杠 " .. Hand.tileName(a.tile, aka), style = "green", action = a }
     end
+    local inRiichi = (st.riichi[mySeat] or 0) > 0
     if self.riichiMode then promptText = "立直模式：点击发光的牌打出 · 右键取消"
+    elseif inRiichi then
+      if #specs > 0 then promptText = "立直中：暗杠或自摸请点按钮，超时自动摸切"
+      else promptText = "立直中：超时自动摸切刚摸到的牌（暗杠/自摸手点）" end
     elseif #specs > 0 then promptText = "选择操作，或点击手牌打出"
     else promptText = "请选择一张手牌打出" end
-    hintBase = self.riichiMode and "立直中" or ((st.riichi[mySeat] or 0) > 0 and "立直 · 只能摸切" or "你的回合")
+    hintBase = self.riichiMode and "立直中" or (inRiichi and "立直 · 超时自动摸切" or "你的回合")
   elseif st.phase == "claim" then
     if #claimActions > 0 then
       local by = {}
@@ -928,11 +976,77 @@ function Table:Refresh()
   self.prompt:SetText(promptText)
   if promptText ~= "" then self.prompt:Show() else self.prompt:Hide() end
 
+  -- Lower-right tenpai wait panel: only when no action/claim dock occupies the
+  -- compact blank-felt slot. Wait tile faces are added to the pool above it.
+  local tenpaiInfo
+  if mySeat and st.phase ~= "handEnd" and st.phase ~= "gameEnd" and not self.dock:IsShown() then
+    local ok, info = pcall(ses.game.getTenpaiInfo, ses.game, mySeat)
+    if ok and info and #info.waits > 0 then tenpaiInfo = info end
+  end
+  local showTenpai = tenpaiInfo ~= nil
+  if self.tenpaiBg then
+    self.tenpaiBg:SetShown(showTenpai)
+    self.tenpaiTitle:SetShown(showTenpai)
+    self.tenpaiCount:SetShown(showTenpai)
+  end
+  if showTenpai then
+    local waits = tenpaiInfo.waits
+    local n = #waits
+    self.tenpaiCount:SetText("可胡 " .. n .. " 种")
+    local many = n > 8
+    local titleY = many and 475 or 483
+    self.tenpaiTitle:ClearAllPoints()
+    self.tenpaiTitle:SetPoint("TOPLEFT", self.view, "TOPLEFT", 628, -titleY)
+    self.tenpaiCount:ClearAllPoints()
+    self.tenpaiCount:SetPoint("TOPLEFT", self.view, "TOPLEFT", 704, -titleY)
+    local function addWaitTile(w, idx, x, y, tw, th)
+      local nm = TILES[w] and TILES[w].name or "?"
+      local lines = { "听牌张：胡此牌可和" }
+      local re, te = tenpaiInfo.ron[idx], tenpaiInfo.tsumo[idx]
+      if re or te then
+        local note = (st.riichi[mySeat] or 0) > 0 and "，未计里宝牌" or ""
+        lines[#lines + 1] = "荣和 " .. ((re and re.label) or "无役") .. " · 自摸 " .. ((te and te.label) or "无役") .. "（当前状态" .. note .. "）"
+      end
+      pool:Add({
+        cell = Theme.CellForType(w, false, aka), x = x, y = y, w = tw, h = th,
+        tipTitle = "听牌：" .. nm, tipLines = lines,
+        meta = { kind = "tenpai_wait", tileType = w },
+      })
+    end
+    if not many then
+      local tw, th, gap = 24, 32, 3
+      local totalW = n * tw + (n - 1) * gap
+      local x0 = DOCK_COMPACT_X + math.floor((DOCK_COMPACT_W - totalW) / 2)
+      local y = 510
+      for i = 1, n do addWaitTile(waits[i], i, x0 + (i - 1) * (tw + gap), y, tw, th) end
+    else
+      local tw, th, gap = 20, 27, 3
+      local first = math.ceil(n / 2)
+      local rows = {
+        { y = 496, start = 1, count = first },
+        { y = 525, start = first + 1, count = n - first },
+      }
+      for _, row in ipairs(rows) do
+        local totalW = row.count * tw + (row.count - 1) * gap
+        local x0 = DOCK_COMPACT_X + math.floor((DOCK_COMPACT_W - totalW) / 2)
+        for j = 0, row.count - 1 do
+          local i = row.start + j
+          addWaitTile(waits[i], i, x0 + j * (tw + gap), row.y, tw, th)
+        end
+      end
+    end
+    self.tenpaiShown = true
+    self.tenpaiWaits = waits
+  else
+    self.tenpaiShown = false
+    self.tenpaiWaits = {}
+  end
+
   -- Footer
-  self.footerLeft:SetText(mySeat and "左键出牌 · 立直模式下右键取消 · 立直后仅可摸切 / 自摸" or "观战模式 · 只显示公开牌河、副露与牌数")
+  self.footerLeft:SetText(mySeat and "左键出牌 · 立直模式右键取消 · 立直后超时自动摸切，暗杠/自摸手点" or "观战模式 · 只显示公开牌河、副露与牌数")
   local ruleTag = st.rules.length == "tonpuusen" and "东风战" or "半庄战"
   if room.localPractice then
-    self.footerRight:SetText("单机练习 · " .. ruleTag .. " · 输入 /mj 可收起窗口")
+    self.footerRight:SetText("单机练习 · " .. ruleTag .. " · 最小化自动暂停，/mj 继续")
   else
     self.footerRight:SetText("房间 " .. room.roomId .. " · 房主 " .. ses:GetHostName() .. " · " .. ruleTag)
   end
@@ -945,6 +1059,21 @@ function Table:ResetThinkClock()
   self.thinkClock = ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
   self.timerKey = nil; self.timerSeenAt = nil; self.timerLongAtStart = nil
   self.timerActive = false; self.timerKind = nil
+end
+
+-- Local-practice pause/resume: shift this view's displayed decision anchors by
+-- the hidden duration so resuming continues with the same remaining clock.
+function Table:ShiftThinkClock(delta)
+  delta = tonumber(delta) or 0
+  if delta <= 0 then return end
+  if self.timerSeenAt then self.timerSeenAt = self.timerSeenAt + delta end
+  local clock = self.thinkClock
+  if clock and clock.seats then
+    for _, entry in pairs(clock.seats) do
+      if entry.startedAt then entry.startedAt = entry.startedAt + delta end
+      if entry.deadline then entry.deadline = entry.deadline + delta end
+    end
+  end
 end
 
 -- Lightweight clock tracking called every tick even while the window is hidden.

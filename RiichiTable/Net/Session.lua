@@ -88,6 +88,7 @@ function Session.new(env)
   self.aiDiscardAt = nil
   self.autoAdvanceAt = nil
   self.handEndKey = nil
+  self.practicePausedAt = nil
   self.syncCounter = 0
   self.pendingActionAt = 0
   self.lastJoinReject = nil
@@ -251,9 +252,55 @@ function Session:PurgeGameTimers()
   self.sync.inProgressUntil = 0
 end
 
+-- Local-practice pause: hiding/minimizing the addon window calls PausePractice;
+-- showing it again calls ResumePractice, which shifts every live deadline by the
+-- hidden duration. No time is charged to the 5 s short / 20 s long clock, bot
+-- timers, claim windows, auto-advance or discard pauses while hidden.
+function Session:IsPracticePaused()
+  return self.practicePausedAt ~= nil
+end
+
+function Session:PausePractice(now)
+  local room = self.room
+  if not room or not room.localPractice or self.practicePausedAt then return false end
+  self.practicePausedAt = tonumber(now) or self:Now()
+  return true
+end
+
+function Session:ResumePractice(now)
+  local pausedAt = self.practicePausedAt
+  if not pausedAt then return false, 0 end
+  self.practicePausedAt = nil
+  local room = self.room
+  if not room or not room.localPractice then return false, 0 end
+  now = tonumber(now) or self:Now()
+  local delta = now - pausedAt
+  if delta <= 0 then return true, 0 end
+  local fields = { "turnDeadline", "claimDeadline", "pendingCreatedAt", "discardPauseAt", "discardPauseUntil", "aiDiscardAt", "autoAdvanceAt" }
+  for i = 1, #fields do
+    local k = fields[i]
+    if type(self[k]) == "number" then self[k] = self[k] + delta end
+  end
+  for s, t in pairs(self.claimDeadlines or {}) do
+    if type(t) == "number" then self.claimDeadlines[s] = t + delta end
+  end
+  for s, t in pairs(self.aiClaimAt or {}) do
+    if type(t) == "number" then self.aiClaimAt[s] = t + delta end
+  end
+  local clock = self.thinkClock
+  if clock and clock.seats then
+    for _, entry in pairs(clock.seats) do
+      if type(entry.startedAt) == "number" then entry.startedAt = entry.startedAt + delta end
+      if type(entry.deadline) == "number" then entry.deadline = entry.deadline + delta end
+    end
+  end
+  return true, delta
+end
+
 function Session:ClearRoomInternal()
   self.room = nil; self.game = nil; self.gameId = nil; self.seq = 0; self.actionLog = ""
   self.mySeat = nil; self.autoSeats = {}; self.pendingJoin = nil
+  self.practicePausedAt = nil
   self:PurgeGameTimers()
   self.lastHostSeen = 0; self.lastHeartbeatAt = 0; self.lastAbsentCheck = 0
 end
@@ -285,6 +332,8 @@ function Session:CreateLocalPractice(settings)
   self.seq = 0; self.actionLog = ""; self.mySeat = 1
   self.autoSeats = { [2] = true, [3] = true, [4] = true }
   self.lastHostSeen = now
+  self.practicePausedAt = nil
+  self.thinkClock = ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
   self:PurgeGameTimers()
   self:_OnHostStateChanged(now)
   self:Notify("practice_started", nil)
@@ -670,6 +719,16 @@ function Session:_TimeoutDiscardAction(seat)
   local ok, actions = pcall(self.game.getActions, self.game, seat)
   if not ok or type(actions) ~= "table" then return nil end
   local drawn = st.drawnTile
+  -- After riichi the turn deadline auto-plays tsumogiri only. Tsumo (and ankan)
+  -- remain manual clicks, so timeout never picks those even when they are legal.
+  if (st.riichi[seat] or 0) > 0 then
+    if not drawn then return nil end
+    for i = 1, #actions do
+      local a = actions[i]
+      if a.type == "discard" and a.tile == drawn then return a end
+    end
+    return nil
+  end
   local fallback
   for i = 1, #actions do
     local a = actions[i]
@@ -1318,6 +1377,8 @@ end
 -- =====================================================================
 function Session:OnTick(now)
   now = now or self:Now()
+  -- Local-practice pause: no timers, bots or auto-advance run while hidden.
+  if self.practicePausedAt then return end
   local room = self.room
   if not room then
     if self.invite and now - (self.invite.lastSeen or self.invite.at or now) > 15 then

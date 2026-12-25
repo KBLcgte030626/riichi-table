@@ -364,7 +364,7 @@ end
 local HELP_LEFT = {
   { heading = "操作" },
   { text = "• 点击手牌打出；立直先点「立直」再点发光牌，右键取消。" },
-  { text = "• 思考钟：每次先短考 5 秒；长考 20 秒为本局总计，用尽只剩短考，下局重新发牌恢复；超时自动摸切 / 跳过。" },
+  { text = "• 思考钟：短考 5 秒；长考 20 秒本局共享，用尽只剩短考，下局恢复；超时自动摸切（立直后同，暗杠/自摸手点）。" },
   { text = "• 自摸 / 立直 / 杠 / 鸣牌 / 跳过都在上方大操作台，点整张组合卡；1～2 项停右下。" },
   { text = "• 暗杠 / 加杠在出牌前点击；加杠可被抢杠。首巡 9 种以上幺九时，操作台出现「九种九牌」按钮。" },
   { text = "• 退出：右上红钮或结算「离开牌桌」；房主离开解散。人少可在房主大厅「机器人补位」。" },
@@ -678,6 +678,12 @@ end
 -- =====================================================================
 function App:ShowWindow()
   if not self.root then return end
+  if self.session and self.session.ResumePractice then
+    local resumed, delta = self.session:ResumePractice(self:Now())
+    if resumed and delta and delta > 0 and self.table and self.table.ShiftThinkClock then
+      self.table:ShiftThinkClock(delta)
+    end
+  end
   self:ApplyPosition(false)
   self.root:Show()
   if self.session then
@@ -687,6 +693,9 @@ end
 
 function App:HideWindow()
   if not self.root then return end
+  -- Local practice auto-pauses whenever the addon window is minimized/hidden;
+  -- reopening it resumes with all clocks and bot timers shifted forward.
+  if self.session and self.session.PausePractice then self.session:PausePractice(self:Now()) end
   self:SavePosition()
   self.helpShown = false
   if self.helpFrame then self.helpFrame:Hide() end
@@ -939,6 +948,7 @@ end
 
 function App:OnTick()
   if not self.session then return end
+  if self.session.IsPracticePaused and self.session:IsPracticePaused() then return end
   local now = self:Now()
   if self.comm then pcall(self.comm.OnUpdate, self.comm, now) end
   pcall(self.session.OnTick, self.session, now)

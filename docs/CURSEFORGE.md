@@ -1,4 +1,4 @@
-# CurseForge submission sheet — Riichi Table 1.1.5
+# CurseForge submission sheet — Riichi Table 1.1.6
 
 CurseForge requires **English** for project names and descriptions. Paste the English text below into the project setup form. The Chinese explanations on this page are for you only and are placed after the copy-paste blocks.
 
@@ -18,7 +18,7 @@ CurseForge requires **English** for project names and descriptions. Paste the En
 | Logo | `docs/curseforge-logo.png` (512×512) |
 | Game versions on first file | **WoW Forever 1.60.1** (required); optionally the Retail 12.x versions listed in the TOC. Do not select Classic / Wrath / Titan versions. |
 | Release type | Release |
-| File to upload | `RiichiTable-v1.1.5.zip` from the GitHub Release |
+| File to upload | `RiichiTable-v1.1.6.zip` from the GitHub Release |
 | Source / GitHub | `https://github.com/<your-GitHub-username>/riichi-table` |
 
 ### Screenshots to upload
@@ -34,6 +34,9 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 7. `docs/preview-yaku.png` — 11-page illustrated yaku encyclopedia (page 1)
 8. `docs/preview-yaku-fourkans.png` — yaku encyclopedia showing 四暗刻 / 四暗刻单骑 / 四杠子 (page 9)
 9. `docs/preview-hover.png` — own-hand hover assistance: 1m copies grey, 2m / 9m neighbours pale yellow across rivers and melds (simulated UI render, not an in-game screenshot)
+10. `docs/preview-tenpai.png` — lower-right tenpai wait panel after discarding into a 5s / 8s wait: actual wait tile faces, 听牌 title and 可胡 2 种 count (simulated UI render, not an in-game screenshot)
+11. `docs/preview-tenpai-turn.png` — riichi own turn: 立直 · 超时自动摸切 countdown hint, preserved wait panel and manual-draw info (simulated UI render, not an in-game screenshot)
+12. `docs/preview-tenpai-many.png` — 13-sided kokushi tenpai panel: all 13 wait tiles in the compact two-row layout (simulated UI render, not an in-game screenshot)
 
 ---
 
@@ -43,7 +46,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 **Riichi Table** is a complete four-player Japanese riichi mahjong addon for *World of Warcraft*. Gather friends from the same party or raid around a private table, or practise solo against three computer opponents. Everything runs inside the addon using native WoW addon messages — there is no external server, account or library dependency.
 
-> **Status:** Riichi Table 1.1.5 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment). Live-client verification on WoW Forever 1.60.1 is ongoing: 1.1.1 fixed timer/layout feedback, 1.1.2 made side-river tiles sideways, 1.1.3 starts rivers at the table centre and adds own-hand hover highlighting, 1.1.4 raised all sound effects by +3 dB, and 1.1.5 adds a further +3 dB to the wood discard click alone (total +6 dB; calls stay at +3 dB). Real-client rendering / timing / audio levels should still be confirmed; please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
+> **Status:** Riichi Table 1.1.6 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment; 9,221 assertions across 17 suites). Live-client verification on WoW Forever 1.60.1 is ongoing: 1.1.1 fixed timer/layout feedback, 1.1.2 made side-river tiles sideways, 1.1.3 starts rivers at the table centre and adds own-hand hover highlighting, 1.1.4 raised all sound effects by +3 dB, 1.1.5 adds a further +3 dB to the wood discard click alone (total +6 dB; calls stay at +3 dB), and 1.1.6 adds automatic riichi tsumogiri on timeout, wait/han hover previews, a lower-right tenpai wait panel, and local-practice minimize auto-pause. Real-client rendering / timing / audio levels should still be confirmed; please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
 
 ## Features
 
@@ -53,9 +56,12 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 - **Play with friends** — create a room, share it with your party / raid, take seats or spectate. The host is authoritative; host migration, reconnection sync, disconnect auto-play and bot-fill for empty seats are built in. All seated players need the addon; spectators only see public information.
 - **Practice and bot fill** — start solo practice instantly against three AI players, or fill empty online seats with bot players at game start.
 - **All calls in a large floating action dock** — self-draw, riichi / cancel riichi, closed kan, added kan, ron, pon, open kan, each possible chi sequence and pass are presented as large buttons or real tile-combination cards above your hand. One or two choices sit in a compact panel in the lower-right blank felt without covering the discard river; three or more expand into a wide dock.
-- **Per-hand shared long consideration + prominent left-side countdown** — every human discard or call decision starts with a fresh 5-second short consideration window. The 20-second long allowance is a **per-hand total** for each seat, shared across all of that seat's turns and call responses: only time spent after the 5-second short window is deducted, unused allowance carries over, and once 20 seconds have been used later decisions in that hand have only the 5-second short window until the next hand is dealt and the pool resets to 20 seconds. The remaining-time display is a large 24 px bold, left-aligned dark gold-edged card on the lower-left felt above your player panel; when a wide dock is open the countdown moves to the left end inside the dock. Short = cream, long = orange, expired = red. The random post-discard reveal pause does not consume anyone's clock.
+- **Per-hand shared long consideration + prominent left-side countdown** — every human discard or call decision starts with a fresh 5-second short consideration window. The 20-second long allowance is a **per-hand total** for each seat, shared across all of that seat's turns and call responses: only time spent after the 5-second short window is deducted, unused allowance carries over, and once 20 seconds have been used later decisions in that hand have only the 5-second short window until the next hand is dealt and the pool resets to 20 seconds. The remaining-time display is a large 24 px bold, left-aligned dark gold-edged card on the lower-left felt above your player panel; when a wide dock is open the countdown moves to the left end inside the dock. Short = cream, long = orange, expired = red. The random post-discard reveal pause does not consume anyone's clock. After riichi the same clock still runs on every own draw: when it expires the freshly drawn tile is automatically discarded as tsumogiri, while tsumo and legal ankan remain manual clicks (timeout never auto-wins or auto-kans).
 - **Centre-first rivers with sideways rotated landscape tiles** — every player's discard river starts against the table centre and extends outward: the top player's first row is the row nearest the centre console and later rows grow upward toward the top player; the bottom player's first row is the row nearest the centre and later rows grow downward toward their hand. Left and right neighbours draw each tile as a **37×28 landscape tile rotated 90° toward its owner's seat**: left-neighbour tiles rotate clockwise (face top points right), right-neighbour tiles rotate counter-clockwise (face top points left), mirrored like the reference side view. Their rivers use two columns of up to six tiles, filling the inner (center-side) column first from the bottom upward, then the outer column from its own bottom upward, so a partial outer column is bottom-aligned. For example, 11 discards read as an inner full 6-tile column plus an outer bottom-aligned 5-tile column. Even one column of 1–6 discards is visibly sideways rather than a stack of upright tiles. Up to 24 side-river discards (four columns) fit clear of the player panels; your own and the opposite player's rivers remain upright 28×37 tiles in 7-per-row horizontal rows. All non-river tiles keep the original upright atlas.
 - **Own-hand hover assistance (rivers + melds)** — hovering any of your own hand tiles applies a **grey filter** to every matching tile type in all four discard rivers and all exposed melds (your own melds plus opponents' public melds in their player panels), and a **pale-yellow filter** to adjacent ranks of the same suit. Adjacency wraps within each number suit (1 ↔ 9) as requested: hovering 1m makes every river/meld 1m grey and 2m + 9m pale yellow; red and normal fives count as the same type (neighbours 4/6); honours have no adjacent-rank partners and only matching honours turn grey. Your own hand tiles (including the hovered one), dora indicators, gold dora badges and the small riichi mark are not tinted. Leaving the tile, discarding it / losing that type from hand, or hiding the window clears the filters.
+- **Wait list + han preview when hovering a discard that reaches tenpai** — on your discard turn, hover a hand tile: if discarding it would leave tenpai, the tooltip lists every waiting tile and separately shows each wait's **ron han** and **tsumo han** (e.g. 五索 2番 / 六索 1番), computed for the actual completed hand with visible dora, red fives, current riichi / ippatsu and open/closed yaku. No-yaku shapes show 无役; yakuman show 役满 or N倍役满. When that tile can declare riichi, a line notes the riichi bonus (+1, or +2 for double riichi on a first uncalled turn) plus potential ippatsu / ura dora; face-down ura dora are never leaked into the numbers. A discard that does not leave tenpai says 打出后不听牌.
+- **Lower-right tenpai wait panel** — once tenpai, whenever the compact lower-right blank-felt slot is not occupied by an action or call dock, a 听牌 panel shows the actual faces of all waiting tiles and a 可胡 N 种 count. One to eight waits use a centered single row; 9–13 waits automatically shrink into two rows, so even 13-sided kokushi fits. Hovering a wait tile shows current-state ron/tsumo han. The panel gives way while a dock is open and returns when it closes, and remains visible on the riichi player's own timeout turn.
+- **Local-practice minimize auto-pause** — no separate pause button is added to practice mode. Clicking the existing header minimize button or hiding the window with `/mj` automatically pauses local practice: the short/long consideration clock, AI turns, call windows, bot timers and end-of-hand auto-advance all freeze. Opening the window again resumes from exactly the remaining time, with no long-pool consumed while hidden. Online rooms are unaffected.
 - **Readable tiles and dora markers** — bold, enlarged tile faces on a custom table, with a gold "宝" corner badge on every tile that counts as dora (dora, red fives and ura dora on a riichi win). Red fives also keep their red seal.
 - **Private call decisions** — other players' call choices no longer show "waiting for other players", "calling", or a countdown. In online games every discard is followed by a host-timed random 1–3 second pause before the call window or the next draw is revealed, so the pause itself does not tell observers whether anyone could call. A call's consideration clock starts only after that reveal, is charged to that player's per-hand long allowance, and is shown only to the player who actually has a call choice.
 - **Fresh multi-entropy seeds and unbiased dealing** — every new hand generates a fresh 31-bit seed (1..2147483646) from optional client-side entropy (high-resolution time, system/local/server time, player GUID, realm/name/locale/region/build, `math.random` and a rolling counter) mixed through a text hash and chained Park–Miller rounds. Fisher–Yates shuffling and the random first dealer use rejection sampling instead of modulo so every result is strictly uniform over the stream; deals and the first dealer are no longer clock-only or modulo-biased. The seed is still broadcast with the hand so every client reproduces the same deal for sync/verification; `/mj seed` shows the current seed and hand number. This is well-mixed pseudo-randomness (addon sandbox has no OS CSPRNG), not anti-collusion protection against a malicious host.
@@ -67,7 +73,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 ## Installation
 
-1. Download `RiichiTable-v1.1.5.zip` from the **Files** tab.
+1. Download `RiichiTable-v1.1.6.zip` from the **Files** tab.
 2. Extract it into your WoW client's `Interface/AddOns/` folder so that the resulting path is:
    `<World of Warcraft>/_forever_/Interface/AddOns/RiichiTable/RiichiTable.toc`
    (For a Retail 12.x client use that client's `Interface/AddOns/` folder.)
@@ -133,7 +139,15 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 
 ---
 
-## 3. Changelog for version 1.1.5
+## 3. Changelog for version 1.1.6
+
+### 1.1.6
+
+- **Automatic riichi tsumogiri on timeout:** after declaring riichi, each subsequent own draw still runs the normal 5-second short consideration plus the remaining per-hand 20-second long pool. When the countdown expires, the freshly drawn tile is automatically discarded (tsumogiri). Tsumo and legal ankan remain manual clicks and are never auto-selected by timeout; the riichi turn hints and footer now explain this. Tests cover both a winning draw and an ankan opportunity, including a partially spent long pool.
+- **Tenpai wait + han hover preview:** hovering a hand tile whose discard leaves tenpai lists all waiting tiles and per-wait ron/tsumo han, with no-yaku and yakuman labels, riichi / double-riichi bonus note, and no hidden ura dora leak. New Game helpers: getDiscardWaitInfo, getWaitSummaries, getTenpaiInfo; tooltip scoring runs lazily only for the hovered tile.
+- **Lower-right tenpai wait panel:** shows actual wait tile faces and 可胡 N 种 in the blank compact dock slot whenever no action/call dock occupies it; 1–8 waits one row (24×32), 9–13 waits two rows (20×27); wait tile tooltips include current-state han. Preview images added: preview-tenpai.png, preview-tenpai-turn.png, preview-tenpai-many.png.
+- **Local-practice minimize auto-pause:** existing header minimize or /mj hide pauses; /mj or window show resumes with all host, bot, claim, auto-advance, discard-pause and UI timer anchors shifted by the hidden duration. No new pause button; online rooms unchanged.
+- **Tests:** added tenpai_tests (33), practice_pause_tests (76), ui_tenpai_test (113), ui_practice_pause_test (51); full offline matrix now 9,221 assertions across 17 suites, all passing.
 
 ### 1.1.5
 
@@ -216,6 +230,7 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 - 不要直接使用 WoW 客户端原声、角色台词、游戏音乐或模仿特定 WoW 配音演员；本版语音是 VOICEVOX 合成，不是 WoW 原版，也不是暴雪官方种族配音。
 - VOICEVOX 的要求是**保留署名**：项目说明/README/在线 Credits 必须出现 `VOICEVOX:玄野武宏`、`VOICEVOX:雀松朱司`、`VOICEVOX:白上虎太郎`、`VOICEVOX:四国めたん`、`VOICEVOX:九州そら`、`VOICEVOX:中国うさぎ`、`VOICEVOX:東北ずん子`、`VOICEVOX:ずんだもん`；不署名商用在部分条款下需另行付费/申请。`Media/Sounds/VOICE_CREDITS.txt` 与 `VOICEVOX_MODEL_TERMS.txt` 必须随 zip 分发。
 - VirVox（玄野武宏、雀松朱司、白上虎太郎）与ずん子PJ（四国めたん、九州そら、中国うさぎ、東北ずん子、ずんだもん）允许商用/非商用但各有禁止用途（政治/宗教、虚假信息、侵权、名誉损害等）；本项目为免费非政治麻将插件，不要拿语音去制作政治/虚假/侵权内容。青山龍星因商业/事业主事前申请条件未纳入。
+- 1.1.6 更新：立直后仍走 5 秒短考 + 本局剩余 20 秒长考，倒计时到期自动摸切刚摸到的牌，自摸/暗杠仍需手点，超时不会自动和牌或开杠（UI 提示「立直 · 超时自动摸切」）。听牌悬停提示列出所听牌与每种牌的荣和/自摸番数，可立直时注明立直 +1 / 两立直 +2，不泄露未翻开的里宝牌；听牌后右下空白区显示真实牌面的等待面板（1–8 张单行、9–13 张双行），有操作台时让位。单机练习不设单独暂停按钮：用右上角「—」或 /mj 收起即自动暂停全部计时/电脑行动/结算推进，重新打开从原剩余时间继续，在线房间不受影响。新增 4 个测试文件共 273 项断言，总计 9,221 项通过；新增预览 preview-tenpai.png / preview-tenpai-turn.png / preview-tenpai-many.png。
 - 1.1.5 更新：出牌木击声再单独 +3 dB（叠加 1.1.4 的 +3 dB 后相对源录音共 +6 dB；均值约 −22.3 dB、峰值约 −1.1 dB，无削波）；48 条语音保持 +3 dB 不变。
 - 1.1.4 更新：全部音效基础响度提高约 +3 dB（木击声经 ffmpeg +3 dB 重新母带并编码为 MP3；48 条 VOICEVOX 语音用生成脚本的 +3 dB 母带增益与软限幅重新生成；平均 mean 从约 −14.9 到 −12.0 dB）；仍走 SFX 通道并受游戏音效滑杆控制；`CREDITS.txt` / `NOTICE.md` 已按 CC BY 4.0 注明木击声被修改。
 - 1.1.3 更新：四家牌河全部改为先贴桌心再向各自方向延伸（对家第一行贴桌心 y230 向上，自己第一行贴桌心 y440 向下；左右仍内侧列先填）；新增手牌悬停辅助：悬停自己手牌时，所有牌河与公开副露中同牌种变灰（去色+灰），同花色循环旁张（1↔9）变淡黄；字牌只灰同字牌；手牌本身、宝牌指示牌/角标、立直标记不受影响。

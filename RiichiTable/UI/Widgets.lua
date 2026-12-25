@@ -136,7 +136,10 @@ function Widgets.TilePool(parent, level, maxCount)
       if not d then return end
       if d.tint and d.tex then d.tex:SetVertexColor(math.min(1, d.tint[1] * 1.12), math.min(1, d.tint[2] * 1.12), math.min(1, d.tint[3] * 1.08), d.tint[4] or 1) end
       if d.onEnter then d.onEnter(self) end
-      if d.tipTitle or d.tipLines then Widgets.ShowTip(self, d.tipTitle, d.tipLines) end
+      -- onEnter may Refresh the table (hover filters / wait hints) and replace
+      -- self.data with freshly computed tooltip lines; show those latest lines.
+      local tipData = self.data or d
+      if tipData.tipTitle or tipData.tipLines then Widgets.ShowTip(self, tipData.tipTitle, tipData.tipLines) end
     end)
     b:SetScript("OnLeave", function(self)
       local d = self.data

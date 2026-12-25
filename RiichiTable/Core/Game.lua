@@ -227,6 +227,99 @@ function Game:buildScoringOpts(seat, tileId, isTsumo, isChankan)
   return opts
 end
 
+-- Summarize one winning wait candidate for the wait/han hover preview. The
+-- score uses the current hand context (riichi/ippatsu if already declared,
+-- current dora indicators) plus a representative non-red winning tile. Future
+-- situational yaku (haitei/houtei/rinshan/chankan/tenhou/chiihou) are not
+-- assumed because the preview is shown before the tile is discarded or won.
+local function waitScoreEntry(score, tileType)
+  local entry = { tileType = tileType, han = 0, yakuman = 0, limit = nil, label = "无役" }
+  if score then
+    entry.han = score.han or 0
+    entry.yakuman = score.yakuman or 0
+    entry.limit = score.limit
+    entry.points = score.points
+    entry.yaku = score.yaku
+    if entry.yakuman > 0 then entry.label = score.limit or "役满"
+    else entry.label = tostring(entry.han) .. "番" end
+  end
+  return entry
+end
+
+-- handAfter is the concealed hand after the prospective discard (the waiting
+-- hand, without the winning tile). Each wait is scored once as ron and once as
+-- tsumo using the same tile shape so the tooltip can show both han counts.
+function Game:getWaitSummaries(seat, handAfter, waits)
+  local st = self.state
+  local out = { waits = {}, ron = {}, tsumo = {} }
+  if not st or not handAfter or not waits then return out end
+  local riichi = st.riichi[seat] or 0
+  local ippatsu = riichi > 0 and st.ippatsu and st.ippatsu[seat] and true or false
+  local melds = st.melds[seat] or {}
+  local doraIndicators = {}
+  for i = 1, #(st.doraIndicators or {}) do doraIndicators[i] = st.doraIndicators[i] end
+  local function scoreOne(waitType, isTsumo)
+    -- Copy #2 is never one of the red-five ids, keeping the preview deterministic.
+    local winId = (waitType - 1) * 4 + 1
+    local concealed = {}
+    for i = 1, #handAfter do concealed[i] = handAfter[i] end
+    concealed[#concealed + 1] = winId
+    local opts = {
+      concealed = concealed, melds = melds, winTileId = winId, winTileType = waitType,
+      isTsumo = isTsumo and true or false, isDealer = seat == st.dealerSeat,
+      seatWindType = 27 + self:seatWindIndex(seat), roundWindType = 28 + st.roundWind,
+      riichi = riichi, ippatsu = ippatsu,
+      haitei = false, houtei = false, rinshan = false, chankan = false, tenhou = false, chiihou = false,
+      doraIndicators = doraIndicators, uraIndicators = {}, -- face-down ura dora are never revealed in previews
+      aka = st.rules.aka, kuitan = st.rules.kuitan,
+    }
+    return Scoring.scoreWin(opts)
+  end
+  for i = 1, #waits do
+    local w = waits[i]
+    out.waits[#out.waits + 1] = w
+    out.ron[#out.ron + 1] = waitScoreEntry(scoreOne(w, false), w)
+    out.tsumo[#out.tsumo + 1] = waitScoreEntry(scoreOne(w, true), w)
+  end
+  return out
+end
+
+-- Waits after discarding one exact tile from the current 14-tile turn hand.
+-- Returns nil when it is not a discard turn for this seat / tile is not held.
+function Game:getDiscardWaitInfo(seat, discardId)
+  local st = self.state
+  if not st or st.phase ~= "discard" or seat ~= st.turnSeat or not st.hands[seat] or discardId == nil then return nil end
+  local after, removed = {}, false
+  for i = 1, #st.hands[seat] do
+    local id = st.hands[seat][i]
+    if not removed and id == discardId then removed = true else after[#after + 1] = id end
+  end
+  if not removed then return nil end
+  local waits = Hand.getWaits(Hand.idsToCounts(after), #(st.melds[seat] or {}))
+  if #waits == 0 then return { waits = {}, ron = {}, tsumo = {} } end
+  return self:getWaitSummaries(seat, after, waits)
+end
+
+-- Current tenpai waits for a seat, including during their own discard turn:
+-- if the freshly drawn tile is still in hand, evaluate the remaining 13-tile
+-- shape (the established wait), so the lower-right wait panel stays visible
+-- while choosing whether to tsumo/ankan or auto-tsumogiri. Returns an info
+-- table { waits, ron, tsumo } (empty waits when not tenpai).
+function Game:getTenpaiInfo(seat)
+  local st = self.state
+  if not st or not seat or not st.hands[seat] then return { waits = {}, ron = {}, tsumo = {} } end
+  local handAfter = {}
+  for i = 1, #st.hands[seat] do handAfter[i] = st.hands[seat][i] end
+  if st.phase == "discard" and st.turnSeat == seat and st.drawnTile then
+    for i = #handAfter, 1, -1 do
+      if handAfter[i] == st.drawnTile then table.remove(handAfter, i); break end
+    end
+  end
+  local waits = Hand.getWaits(Hand.idsToCounts(handAfter), #(st.melds[seat] or {}))
+  if #waits == 0 then return { waits = {}, ron = {}, tsumo = {} } end
+  return self:getWaitSummaries(seat, handAfter, waits)
+end
+
 function Game:getTsumoScore(seat)
   local st = self.state
   if st.phase ~= "discard" or seat ~= st.turnSeat or not st.drawnTile then return nil end
