@@ -3,7 +3,9 @@ Riichi Table - VOICEVOX call voice credits and terms
 
 The 48 OGG call recordings under RiichiTable/Media/Sounds/Voices/ were generated
 for this addon on 2026-12-25 with VOICEVOX CORE 0.17.1 and official VOICEVOX
-voice models (VVM 0.17.1), using tools/generate_voice_calls.py.
+voice models (VVM 0.17.1), using tools/generate_voice_calls.py. All 48 clips are
+re-mastered with a shared +3 dB base-gain stage and a soft peak limiter in that
+tool so the calls sit a little louder in the base mix.
 
 The VOICEVOX software, runtime and voice model files themselves are NOT
 included in this addon or repository. Only the synthesized audio recordings are

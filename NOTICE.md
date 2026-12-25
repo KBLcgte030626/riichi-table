@@ -35,13 +35,13 @@
   - 来源：https://freesound.org/people/zenosounds/sounds/885316/
   - 作者主页：https://freesound.org/people/zenosounds/
   - 许可证：**Creative Commons Attribution 4.0 International（CC BY 4.0）** — https://creativecommons.org/licenses/by/4.0/
-  - 修改说明：仅改名为 `tile_click.mp3` 以便打包，音频内容未修改；使用的是 Freesound 高质量预览转档（MP3 128 kbps）：https://cdn.freesound.org/previews/885/885316_19476164-hq.mp3
+  - 修改说明：改名为 `tile_click.mp3` 以便打包，并将基础响度提高 **+3 dB**（ffmpeg 音量增益后重新编码为 MP3 44.1kHz 立体声）；除响度外源录音未改。使用的是 Freesound 高质量预览转档（MP3 128 kbps）：https://cdn.freesound.org/previews/885/885316_19476164-hq.mp3
   - 随插件附带完整署名与许可证链接：`RiichiTable/Media/Sounds/CREDITS.txt`。
 - CC BY 4.0 允许复制、再分发、修改及商业使用，但必须保留署名、许可证链接并说明是否修改；不得暗示作者或 Freesound 为本插件背书。
 - 正常弃牌时播放木击声；立直宣言时由立直语音取代木击声，避免同一 SFX 通道同时起两个声音。
 
 ### 6.2 VOICEVOX 日语鸣牌语音
-- `RiichiTable/Media/Sounds/Voices/<voice>_<call>.ogg`（8 种声线 × 6 句 = 48 个 OGG）由 `tools/generate_voice_calls.py` 于 2026-12-25 使用 **VOICEVOX CORE 0.17.1** 与官方语音模型（VVM 0.17.1）合成。
+- `RiichiTable/Media/Sounds/Voices/<voice>_<call>.ogg`（8 种声线 × 6 句 = 48 个 OGG）由 `tools/generate_voice_calls.py` 于 2026-12-25 使用 **VOICEVOX CORE 0.17.1** 与官方语音模型（VVM 0.17.1）合成；生成脚本对所有录音统一施加 **+3 dB** 基础增益与软限幅，让基础音量稍大。
 - **仅随包分发合成后的录音**；不分发 VOICEVOX 软件、运行时、ONNX Runtime 或 `.vvm` 模型文件。模型与软件需从官方获取，并另行遵守其条款。
 - 声线与必须保留的署名：
 

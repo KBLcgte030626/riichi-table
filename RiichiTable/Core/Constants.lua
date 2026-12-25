@@ -1,7 +1,7 @@
 -- Riichi Table - tile and rule constants
 local addonName, NS = ...
 
-NS.VERSION = "1.1.3"
+NS.VERSION = "1.1.4"
 NS.ADDON_NAME = "RiichiTable"
 NS.PROTOCOL_PREFIX = "RCTMJ"
 NS.PROTOCOL_VERSION = 1

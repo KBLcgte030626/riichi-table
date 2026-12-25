@@ -63,8 +63,31 @@ def load_pcm(wav_bytes):
     return pcm, rate
 
 
+# Base loudness boost baked into every synthesized call (1.1.4+). WoW's
+# PlaySoundFile has no per-sound volume parameter, so the +3 dB master gain is
+# applied here at generation time. Peaks above the soft knee are limited so the
+# boosted clips stay below full scale without clipping harshly.
+VOICE_BASE_GAIN_DB = 3.0
+VOICE_LIMIT_KNEE = 0.78
+VOICE_LIMIT_CEIL = 0.97
+
+
+def apply_base_gain(pcm):
+    gain = 10.0 ** (VOICE_BASE_GAIN_DB / 20.0)
+    x = pcm * gain
+    a = np.abs(x)
+    over = a > VOICE_LIMIT_KNEE
+    if np.any(over):
+        y = x.copy()
+        span = VOICE_LIMIT_CEIL - VOICE_LIMIT_KNEE
+        y[over] = np.sign(x[over]) * (VOICE_LIMIT_KNEE + span * np.tanh((a[over] - VOICE_LIMIT_KNEE) / span))
+        x = y
+    return x
+
+
 def polish(pcm, rate):
-    # Trim silence, add small margins, fade edges and normalize peaks so all voices mix evenly.
+    # Trim silence, add small margins, fade edges and normalize peaks so all voices mix evenly,
+    # then apply the shared +3 dB base gain with a soft peak limiter.
     peak = float(np.max(np.abs(pcm))) or 1.0
     active = np.flatnonzero(np.abs(pcm) > peak * 0.018)
     if active.size:
@@ -79,7 +102,7 @@ def polish(pcm, rate):
         ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)
         pcm[:fade] *= ramp
         pcm[-fade:] *= ramp[::-1]
-    return pcm
+    return apply_base_gain(pcm).astype(np.float32)
 
 
 def main():

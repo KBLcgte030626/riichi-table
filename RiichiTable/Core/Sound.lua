@@ -13,6 +13,13 @@ Sound.ASSETS = {
   discard = "tile_click.mp3", -- UI Click Soft Wood V04 by zenosounds (CC BY 4.0)
 }
 
+-- WoW's PlaySoundFile(path, channel) has no per-sound volume argument, so the
+-- base loudness boost is baked into the bundled audio itself: since 1.1.4 the
+-- wood click and all 48 VOICEVOX call clips carry a +3 dB master gain (voice
+-- peaks are soft-limited; the wood click still has headroom). Playback remains
+-- on the client SFX channel and respects the game's sound-effects slider.
+Sound.BASE_GAIN_DB = 3.0
+
 -- VOICEVOX call voices (generated with VOICEVOX CORE 0.17.1; audio only, not models).
 -- Credit strings follow the official VOICEVOX VVM README. See VOICE_CREDITS.txt.
 Sound.VOICE_ROOT = Sound.ROOT .. "Voices\\"
