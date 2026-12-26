@@ -37,6 +37,7 @@ jobs:
           lua5.4 tests/tenpai_tests.lua
           lua5.4 tests/practice_pause_tests.lua
           lua5.4 tests/nagashi_tests.lua
+          lua5.4 tests/countdown_tick_tests.lua
           lua5.4 tests/boot_mock.lua
           lua5.4 tests/botfill_tests.lua
           lua5.4 tests/ui_exit_test.lua
@@ -47,6 +48,7 @@ jobs:
           lua5.4 tests/ui_tenpai_test.lua
           lua5.4 tests/ui_practice_pause_test.lua
           lua5.4 tests/ui_nagashi_test.lua
+          lua5.4 tests/countdown_tick_tests.lua
           lua5.4 tests/ui_flow.lua
 
       - name: Package installable zip

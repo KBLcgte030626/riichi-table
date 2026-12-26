@@ -179,8 +179,11 @@ do
   App:Refresh()
   check(not tableUI.dock:IsShown(), "riichi turn with only drawn-tile discard needs no action dock")
   eq(tableUI.tenpaiShown, true, "riichi own turn keeps tenpai panel visible in blank lower-right area")
-  check(hasLine({ tableUI.prompt:GetText() }, "立直中：超时自动摸切刚摸到的牌"), "prompt explains timeout auto-tsumogiri and manual ankan/tsumo", tableUI.prompt:GetText())
-  check(tableUI.footerLeft:GetText():find("立直后超时自动摸切", 1, true) ~= nil, "footer summarizes auto-tsumogiri with manual ankan/tsumo", tableUI.footerLeft:GetText())
+  check(hasLine({ tableUI.prompt:GetText() }, "立直中：自动摸切刚摸到的牌（无可暗杠/自摸）"), "prompt explains immediate auto-tsumogiri when there is no ankan/tsumo choice", tableUI.prompt:GetText())
+  check(tableUI.footerLeft:GetText():find("立直后自动摸切（暗杠/自摸手点）", 1, true) ~= nil, "footer summarizes automatic tsumogiri with manual ankan/tsumo", tableUI.footerLeft:GetText())
+  check(not tableUI.timerActive and tableUI.timerKind == nil, "forced riichi draw shows no short/long countdown")
+  eq(tableUI.hintLabel:GetText(), "立直 · 自动摸切", "riichi hint says automatic tsumogiri (no timeout/clock wording)")
+  check(not tableUI:ThinkClockText(UI.time), "forced riichi draw has no clock text")
   check(tableUI.footerRight:GetText():find("最小化自动暂停", 1, true) ~= nil, "practice footer mentions minimize auto-pause", tableUI.footerRight:GetText())
   local hf = handFrameForType(tableUI, 18); hf.scripts.OnEnter(hf)
   local lines = handFrameForType(tableUI, 18).data.tipLines or {}

@@ -94,6 +94,7 @@ function Table:Build(app)
   self.thinkClock = ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
   self.timerKey = nil; self.timerSeenAt = nil; self.timerLongAtStart = nil
   self.timerActive = false; self.timerKind = nil
+  self.tickKey = nil; self.tickStage = 0
   local root = app.root
   local view = CreateFrame("Frame", nil, root)
   view:SetAllPoints(root)
@@ -226,6 +227,7 @@ function Table:Build(app)
   self.timerSeenAt = nil
   self.timerActive = false
   self.timerKind = nil
+  self.tickKey = nil; self.tickStage = 0
   self.hintBase = ""
   self.seatByPos = {}
   self.view:Hide()
@@ -247,6 +249,7 @@ function Table:ResetInteraction()
   self.timerSeenAt = nil
   self.timerActive = false
   self.timerKind = nil
+  self.tickKey = nil; self.tickStage = 0
   if self.dock then self:LayoutDock(nil) end
 end
 
@@ -281,6 +284,16 @@ end
 
 function Table:IsSeatHumanDecision(seat)
   return not self:IsSeatComputer(seat)
+end
+
+-- True when the seat is in riichi and this draw offers no tsumo/ankan choice:
+-- the host immediately discards the drawn tile, so no countdown is shown or ticked.
+function Table:IsForcedRiichiTsumogiri(seat)
+  local ses = self.session
+  local g = ses and ses.game
+  if not g or not g.isForcedRiichiTsumogiri then return false end
+  local ok, forced = pcall(g.isForcedRiichiTsumogiri, g, seat)
+  return ok and forced == true
 end
 
 function Table:OnClaimOption(btn)
@@ -870,10 +883,10 @@ function Table:Refresh()
     if self.riichiMode then promptText = "立直模式：点击发光的牌打出 · 右键取消"
     elseif inRiichi then
       if #specs > 0 then promptText = "立直中：暗杠或自摸请点按钮，超时自动摸切"
-      else promptText = "立直中：超时自动摸切刚摸到的牌（暗杠/自摸手点）" end
+      else promptText = "立直中：自动摸切刚摸到的牌（无可暗杠/自摸）" end
     elseif #specs > 0 then promptText = "选择操作，或点击手牌打出"
     else promptText = "请选择一张手牌打出" end
-    hintBase = self.riichiMode and "立直中" or (inRiichi and "立直 · 超时自动摸切" or "你的回合")
+    hintBase = self.riichiMode and "立直中" or (inRiichi and (#specs > 0 and "立直 · 超时自动摸切" or "立直 · 自动摸切") or "你的回合")
   elseif st.phase == "claim" then
     if #claimActions > 0 then
       local by = {}
@@ -1043,7 +1056,7 @@ function Table:Refresh()
   end
 
   -- Footer
-  self.footerLeft:SetText(mySeat and "左键出牌 · 立直模式右键取消 · 立直后超时自动摸切，暗杠/自摸手点" or "观战模式 · 只显示公开牌河、副露与牌数")
+  self.footerLeft:SetText(mySeat and "左键出牌 · 立直模式右键取消 · 立直后自动摸切（暗杠/自摸手点）" or "观战模式 · 只显示公开牌河、副露与牌数")
   local ruleTag = st.rules.length == "tonpuusen" and "东风战" or "半庄战"
   if room.localPractice then
     self.footerRight:SetText("单机练习 · " .. ruleTag .. " · 最小化自动暂停，/mj 继续")
@@ -1058,7 +1071,7 @@ end
 function Table:ResetThinkClock()
   self.thinkClock = ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
   self.timerKey = nil; self.timerSeenAt = nil; self.timerLongAtStart = nil
-  self.timerActive = false; self.timerKind = nil
+  self.timerActive = false; self.timerKind = nil; self.tickKey = nil; self.tickStage = 0
 end
 
 -- Local-practice pause/resume: shift this view's displayed decision anchors by
@@ -1090,9 +1103,11 @@ function Table:ObserveDecision(now)
   local active = {}
   if st.phase == "discard" and st.turnSeat and self:IsSeatHumanDecision(st.turnSeat) then
     local s = st.turnSeat
-    local ds = st.discards[s] or {}
-    local key = "d:" .. tostring(st.handSerial or 0) .. ":" .. tostring(s) .. ":" .. tostring(#(st.liveWall or {})) .. ":" .. tostring(st.drawnTile or "-") .. ":" .. tostring(#ds)
-    active[s] = { key = key, kind = "discard" }
+    if not self:IsForcedRiichiTsumogiri(s) then
+      local ds = st.discards[s] or {}
+      local key = "d:" .. tostring(st.handSerial or 0) .. ":" .. tostring(s) .. ":" .. tostring(#(st.liveWall or {})) .. ":" .. tostring(st.drawnTile or "-") .. ":" .. tostring(#ds)
+      active[s] = { key = key, kind = "discard" }
+    end
   elseif st.phase == "claim" and st.pending then
     local p = st.pending
     local key = "c:" .. tostring(st.claimSerial) .. ":" .. tostring(p.kind) .. ":" .. tostring(p.from) .. ":" .. tostring(p.tile)
@@ -1106,11 +1121,12 @@ function Table:ObserveDecision(now)
   local clock = self.thinkClock or ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
   self.thinkClock = clock
   local _, entries = clock:Update(handKey, active, now)
-  -- Display own claim clock privately; other seats' claim decisions are tracked
-  -- silently so their long pool stays accurate for later turns.
+  -- Only the local player's own decision is shown and ticked. Other humans'
+  -- discard/claim clocks are still tracked silently so their per-hand pools stay
+  -- accurate, but never appear in the lower-left timer or make countdown sound.
   local disp
-  if st.phase == "discard" and st.turnSeat then
-    disp = entries[st.turnSeat]
+  if st.phase == "discard" and st.turnSeat == mySeat then
+    disp = entries[mySeat]
   elseif st.phase == "claim" and mySeat then
     disp = entries[mySeat]
   end
@@ -1161,6 +1177,34 @@ function Table:UpdateClock(now)
   elseif self.dockTimerLabel then
     self.dockTimerLabel:Hide()
   end
+  self:UpdateCountdownTick(now)
+end
+
+-- One audible tick per second during the last 3 seconds before the local
+-- player's own decision deadline. The stage is tied to the actual deadline
+-- (short + remaining long pool), so there are exactly three ticks before
+-- timeout when no action interrupts the countdown. Returns true if a tick played.
+function Table:UpdateCountdownTick(now)
+  if not self.timerActive or not self.timerSeenAt then
+    self.tickKey = nil; self.tickStage = 0
+    return false
+  end
+  if self.tickKey ~= self.timerKey then
+    self.tickKey = self.timerKey; self.tickStage = 0
+  end
+  local clock = self.thinkClock or ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
+  local short = tonumber(clock.short) or NS.SHORT_THINK_TIME
+  local totalLong = tonumber(self.timerLongAtStart) or 0
+  local deadline = self.timerSeenAt + short + totalLong
+  now = tonumber(now) or self.app:Now()
+  local remaining = deadline - now
+  local window = NS.COUNTDOWN_TICK_WINDOW or 3.0
+  if remaining <= 0 or remaining > window then return false end
+  local stage = ThinkClock.TickStage and ThinkClock.TickStage(remaining, window) or 0
+  if stage <= (self.tickStage or 0) then return false end
+  self.tickStage = stage
+  if self.app and self.app.PlayCountdownTick then self.app:PlayCountdownTick() end
+  return true
 end
 
 return Table

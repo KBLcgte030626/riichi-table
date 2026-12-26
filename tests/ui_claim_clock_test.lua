@@ -421,18 +421,21 @@ do
   tableUI:UpdateClock(UI.time + 1.0)
   check(not tableUI.timerActive, "bot discard turn has no human clock")
   check(tableUI.hintLabel:GetText() == "电脑思考中", "bot turn hint shows 电脑思考中", tableUI.hintLabel:GetText())
-  -- a human opponent's turn in a network room: clock runs and hint counts down
+  -- a human opponent's turn in a network room: no local countdown is shown
   ses.room.localPractice = false
   ses.room.members = { "你", "队友甲", "队友乙", "队友丙" }
   ses.room.hostId = "队友甲"
   ses.mySeat = 1
   ses.autoSeats = {}
   tableUI.timerKey = nil; tableUI.timerSeenAt = nil; App:Refresh()
-  check(tableUI.timerActive and tableUI.timerKind == "discard", "human opponent turn clock active")
+  check(not tableUI.timerActive and tableUI.timerKind == nil, "human opponent turn has no local countdown")
+  check(tableUI:ThinkClockText(UI.time) == nil, "human opponent turn exposes no ThinkClockText")
+  check(tableUI.thinkClock:Entry(2) ~= nil, "opponent clock still tracked silently for their long pool")
   tableUI:UpdateClock(UI.time)
-  check(tableUI.hintLabel:GetText() == "等待出牌 · 短考 5.0s", "human opponent hint shows short clock", tableUI.hintLabel:GetText())
+  check(tableUI.hintLabel:GetText() == "等待出牌", "human opponent hint shows no countdown text", tableUI.hintLabel:GetText())
   tableUI:UpdateClock(UI.time + 6.2)
-  check(tableUI.hintLabel:GetText() == "等待出牌 · 长考 18.8s", "human opponent hint enters long clock", tableUI.hintLabel:GetText())
+  check(tableUI.hintLabel:GetText() == "等待出牌", "human opponent hint still has no long clock after 6s", tableUI.hintLabel:GetText())
+  check(not tableUI.hintLabel:GetText():find("考", 1, true), "opponent turn hint never contains a consideration countdown")
 end
 
 print("== big floating action dock: 自摸 / 立直 buttons are large and in the blank felt ==")

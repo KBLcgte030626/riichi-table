@@ -1,6 +1,16 @@
 Riichi Table - bundled sound asset credits
 ===========================================
 
+countdown_tick.mp3 — used for the final-three-second consideration countdown
+
+  Source:  countdown_tick_1s.wav supplied by the project owner for this addon.
+  Changes: transcoded with ffmpeg to MP3 (44.1 kHz stereo, 160 kbps); no gain
+           or waveform edits, only the trailing silent portion remains as in
+           the supplied 1.0 s clip. It plays once per second at 3 s / 2 s / 1 s
+           remaining before the local player's decision deadline.
+  This asset was supplied directly for Riichi Table; no third-party sound
+  library credit or license is asserted for it.
+
 tile_click.mp3 — used for tile discard cues
 
   Title:   UI Click Soft Wood V04

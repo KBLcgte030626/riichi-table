@@ -30,7 +30,12 @@
 
 ## 6. 音效素材（不在 MIT 范围内）
 
-### 6.1 木击声（CC BY 4.0）
+### 6.1 倒计时提示音（用户提供）
+- `RiichiTable/Media/Sounds/countdown_tick.mp3`：由项目所有者提供的 `countdown_tick_1s.wav`（48 kHz、16-bit、单声道 PCM，1.000 秒）用 ffmpeg 转码为 MP3（44.1 kHz 立体声、160 kbps）；未改变响度增益或波形，保留原 1 秒片长（后段静音与原文件一致）。
+- 用途：只在本地玩家自己的出牌 / 鸣牌决策截止前最后 3 秒，每秒播放一次（共 3 声）。
+- 来源与权利：该音频由项目所有者直接提供并指定用于本插件；源文件未附第三方来源或许可信息，本插件不声称为第三方公开素材。若后续确认其来自第三方素材库，请在 `CREDITS.txt` 与本文件补充署名 / 许可后再公开再分发。
+
+### 6.2 木击声（CC BY 4.0）
 - `RiichiTable/Media/Sounds/tile_click.mp3`：打牌（弃牌）木击音效，原作品 **“UI Click Soft Wood V04”**，作者 **zenosounds**。
   - 来源：https://freesound.org/people/zenosounds/sounds/885316/
   - 作者主页：https://freesound.org/people/zenosounds/
@@ -40,7 +45,7 @@
 - CC BY 4.0 允许复制、再分发、修改及商业使用，但必须保留署名、许可证链接并说明是否修改；不得暗示作者或 Freesound 为本插件背书。
 - 正常弃牌时播放木击声；立直宣言时由立直语音取代木击声，避免同一 SFX 通道同时起两个声音。
 
-### 6.2 VOICEVOX 日语鸣牌语音
+### 6.3 VOICEVOX 日语鸣牌语音
 - `RiichiTable/Media/Sounds/Voices/<voice>_<call>.ogg`（8 种声线 × 6 句 = 48 个 OGG）由 `tools/generate_voice_calls.py` 于 2026-12-25 使用 **VOICEVOX CORE 0.17.1** 与官方语音模型（VVM 0.17.1）合成；生成脚本对所有录音统一施加 **+3 dB** 基础增益与软限幅，让基础音量稍大。
 - **仅随包分发合成后的录音**；不分发 VOICEVOX 软件、运行时、ONNX Runtime 或 `.vvm` 模型文件。模型与软件需从官方获取，并另行遵守其条款。
 - 声线与必须保留的署名：

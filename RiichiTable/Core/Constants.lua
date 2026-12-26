@@ -1,7 +1,7 @@
 -- Riichi Table - tile and rule constants
 local addonName, NS = ...
 
-NS.VERSION = "1.1.7"
+NS.VERSION = "1.1.8"
 NS.ADDON_NAME = "RiichiTable"
 NS.PROTOCOL_PREFIX = "RCTMJ"
 NS.PROTOCOL_VERSION = 1
@@ -68,6 +68,7 @@ NS.SHORT_THINK_TIME = 5.0
 NS.LONG_THINK_TIME = 20.0
 NS.THINK_TOTAL_TIME = NS.SHORT_THINK_TIME + NS.LONG_THINK_TIME -- full-pool single-decision budget
 NS.CLAIM_TIMEOUT = NS.THINK_TOTAL_TIME -- legacy name / full-pool claim budget
+NS.COUNTDOWN_TICK_WINDOW = 3.0 -- audible one-per-second warning before a decision deadline
 NS.AUTO_ADVANCE_DELAY = 9.0
 NS.PRACTICE_AUTO_ADVANCE_DELAY = 6.0
 NS.HEARTBEAT_INTERVAL = 2.5

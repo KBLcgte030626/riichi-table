@@ -82,6 +82,7 @@ function Session.new(env)
   self.claimDeadline = nil
   self.claimDeadlines = {}
   self.turnDeadline = nil
+  self.forcedTsumogiriRetryAt = nil
   -- Per-hand consideration clock: 5 s short per decision + a 20 s long pool per seat.
   self.thinkClock = ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
   self.aiClaimAt = {}
@@ -243,6 +244,7 @@ end
 function Session:PurgeHostTimers()
   self.pendingKey = nil; self.pendingCreatedAt = nil; self.claimDeadline = nil; self.claimDeadlines = {}
   self.aiClaimAt = {}; self.aiDiscardAt = nil; self.turnDeadline = nil; self.autoAdvanceAt = nil; self.handEndKey = nil
+  self.forcedTsumogiriRetryAt = nil
   self.discardPauseKey = nil; self.discardPauseAt = nil; self.discardPauseUntil = nil
 end
 
@@ -276,7 +278,7 @@ function Session:ResumePractice(now)
   now = tonumber(now) or self:Now()
   local delta = now - pausedAt
   if delta <= 0 then return true, 0 end
-  local fields = { "turnDeadline", "claimDeadline", "pendingCreatedAt", "discardPauseAt", "discardPauseUntil", "aiDiscardAt", "autoAdvanceAt" }
+  local fields = { "turnDeadline", "claimDeadline", "pendingCreatedAt", "discardPauseAt", "discardPauseUntil", "aiDiscardAt", "autoAdvanceAt", "forcedTsumogiriRetryAt" }
   for i = 1, #fields do
     local k = fields[i]
     if type(self[k]) == "number" then self[k] = self[k] + delta end
@@ -624,6 +626,7 @@ function Session:_OnHostStateChanged(now)
   if not self.game or not self.room then self:PurgeHostTimers(); return end
   local st = self.game.state
   now = now or self:Now()
+  self.forcedTsumogiriRetryAt = nil
   if not self.autoSeats then self.autoSeats = {} end
   local function isAuto(seat) return self.autoSeats[seat] == true end
   local clock = self.thinkClock
@@ -631,7 +634,9 @@ function Session:_OnHostStateChanged(now)
   local active = {}
   if st.phase == "discard" and st.turnSeat then
     local s = st.turnSeat
-    if not isAuto(s) then
+    -- A forced post-riichi tsumogiri is not a decision: do not open a clock
+    -- entry, do not consume the per-hand long pool, and do not show a timer.
+    if not isAuto(s) and not self.game:isForcedRiichiTsumogiri(s) then
       local ds = st.discards[s] or {}
       local key = "d:" .. tostring(st.handSerial or 0) .. ":" .. tostring(s) .. ":" .. tostring(#(st.liveWall or {})) .. ":" .. tostring(st.drawnTile or "-") .. ":" .. tostring(#ds)
       active[s] = { key = key, kind = "discard" }
@@ -690,6 +695,8 @@ function Session:_OnHostStateChanged(now)
     local s = st.turnSeat
     if isAuto(s) then
       self.aiDiscardAt = now + 0.55; self.turnDeadline = nil
+    elseif self.game:isForcedRiichiTsumogiri(s) then
+      self.aiDiscardAt = nil; self.turnDeadline = nil
     else
       self.aiDiscardAt = nil
       local e = entries[s]
@@ -784,6 +791,12 @@ function Session:_HostTick(now)
         if not ok then self.aiDiscardAt = now + 0.5 end
       else
         self.aiDiscardAt = now + 0.5
+      end
+    elseif self.game:isForcedRiichiTsumogiri(s) then
+      if not self.forcedTsumogiriRetryAt or now >= self.forcedTsumogiriRetryAt then
+        local act = self:_TimeoutDiscardAction(s)
+        local ok = act and self:_HostApply(s, act, "auto", now) or false
+        if not ok then self.forcedTsumogiriRetryAt = now + 0.5 end
       end
     elseif self.turnDeadline and now >= self.turnDeadline then
       local act = self:_TimeoutDiscardAction(s)

@@ -83,4 +83,19 @@ function ThinkClock:Read(entry, now)
   return string.format("长考 %.1fs", rem), "long"
 end
 
+-- Number of one-per-second warning ticks due (0..3) when a decision has
+-- `remaining` seconds left before its actual deadline. The last three seconds
+-- always produce exactly three stages; ticking is independent of the text phase
+-- so a long-pool countdown beeps before its own deadline, not at 5s-short expiry.
+function ThinkClock.TickStage(remaining, window)
+  window = tonumber(window) or 3.0
+  remaining = tonumber(remaining)
+  if not remaining or remaining <= 0 or remaining > window or window <= 0 then return 0 end
+  local count = math.max(1, math.floor(window + 1e-9))
+  local stage = math.floor(window - remaining + 1e-9) + 1
+  if stage < 1 then return 0 end
+  if stage > count then return count end
+  return stage
+end
+
 return ThinkClock

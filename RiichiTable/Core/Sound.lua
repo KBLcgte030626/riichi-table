@@ -11,6 +11,7 @@ Sound.CHANNEL = "SFX"
 -- future voice / call packs can add files here without touching game logic.
 Sound.ASSETS = {
   discard = "tile_click.mp3", -- UI Click Soft Wood V04 by zenosounds (CC BY 4.0)
+  countdown = "countdown_tick.mp3", -- user-supplied countdown_tick_1s.wav, transcoded without gain changes
 }
 
 -- WoW's PlaySoundFile(path, channel) has no per-sound volume argument, so the
@@ -239,6 +240,12 @@ end
 function Sound:PlayFile(file, force)
   if type(file) ~= "string" or file == "" then return false end
   return self:PlayPath(Sound.ROOT .. file, force)
+end
+
+-- Final-seconds consideration warning. It is intentionally independent of the
+-- voice preset (voice off still keeps sound effects), but respects master SFX.
+function Sound:PlayCountdownTick(force)
+  return self:PlayFile(Sound.ASSETS.countdown, force)
 end
 
 function Sound:GetVoiceSetting() return self.voice end

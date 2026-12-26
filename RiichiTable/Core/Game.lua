@@ -433,6 +433,27 @@ function Game:getActions(seat)
   return acts
 end
 
+-- True on a riichi draw when discarding the freshly drawn tile is the only
+-- legal choice (no tsumo, no legal ankan). Such turns are auto-tsumogiri
+-- without consuming consideration time; turns with a real choice still wait.
+function Game:isForcedRiichiTsumogiri(seat)
+  local st = self.state
+  if not st or st.phase ~= "discard" or st.turnSeat ~= seat then return false end
+  if (st.riichi[seat] or 0) <= 0 or not st.drawnTile then return false end
+  local acts = self:getActions(seat)
+  local hasDrawnDiscard = false
+  for i = 1, #acts do
+    local a = acts[i]
+    if a.type == "discard" and a.tile == st.drawnTile then
+      hasDrawnDiscard = true
+    else
+      -- tsumo / ankan (or any other choice) requires waiting for the player.
+      return false
+    end
+  end
+  return hasDrawnDiscard
+end
+
 -- 九种九牌 (nine terminals/honors): may declare an abortive draw on the first
 -- uninterrupted turn before discarding, when 14 tiles contain 9+ distinct
 -- terminal/honor types. Bots ignore it; human players get the action button.

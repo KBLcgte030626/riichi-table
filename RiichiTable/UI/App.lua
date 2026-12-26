@@ -364,7 +364,7 @@ end
 local HELP_LEFT = {
   { heading = "操作" },
   { text = "• 点击手牌打出；立直先点「立直」再点发光牌，右键取消。" },
-  { text = "• 思考钟：短考 5 秒；长考 20 秒本局共享，用尽只剩短考，下局恢复；超时自动摸切（立直后同，暗杠/自摸手点）。" },
+  { text = "• 思考钟：短考 5 秒；长考 20 秒本局共享，用尽只剩短考，下局恢复；超时自动摸切。立直无暗杠/自摸立即摸切；仅自己回合显示倒计时，最后 3 秒每秒提示音，共 3 声。" },
   { text = "• 自摸 / 立直 / 杠 / 鸣牌 / 跳过都在上方大操作台，点整张组合卡；1～2 项停右下。" },
   { text = "• 暗杠 / 加杠在出牌前点击；加杠可被抢杠。首巡 9 种以上幺九时，操作台出现「九种九牌」按钮。" },
   { text = "• 退出：右上红钮或结算「离开牌桌」；房主离开解散。人少可在房主大厅「机器人补位」。" },
@@ -744,6 +744,13 @@ function App:SetSoundEnabled(on, silent)
       self:AddChat("打牌音效已关闭。再次输入 |cffffffcc/mj sound|r 或点「玩法」底部按钮可重新开启。")
     end
   end
+end
+
+-- Audible final-seconds countdown for the local player's own decision timer.
+-- Respects the add-on's master sound toggle and the game's SFX channel.
+function App:PlayCountdownTick()
+  if not self.sound or not Sound then return false end
+  return self.sound:PlayCountdownTick()
 end
 
 function App:VoiceListText()
