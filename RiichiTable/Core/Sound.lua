@@ -24,6 +24,7 @@ Sound.ASSETS = {
 Sound.BASE_GAIN_DB = 3.0
 Sound.DISCARD_EXTRA_GAIN_DB = 3.0
 Sound.DISCARD_TOTAL_GAIN_DB = 6.0
+Sound.COUNTDOWN_GAIN_DB = 6.0 -- baked into countdown_tick.mp3 in 1.1.9 (peak-limited at -0.45 dBFS)
 
 -- VOICEVOX call voices (generated with VOICEVOX CORE 0.17.1; audio only, not models).
 -- Credit strings follow the official VOICEVOX VVM README. See VOICE_CREDITS.txt.

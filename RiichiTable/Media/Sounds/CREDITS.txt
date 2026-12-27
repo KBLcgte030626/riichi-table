@@ -4,10 +4,14 @@ Riichi Table - bundled sound asset credits
 countdown_tick.mp3 — used for the final-three-second consideration countdown
 
   Source:  countdown_tick_1s.wav supplied by the project owner for this addon.
-  Changes: transcoded with ffmpeg to MP3 (44.1 kHz stereo, 160 kbps); no gain
-           or waveform edits, only the trailing silent portion remains as in
-           the supplied 1.0 s clip. It plays once per second at 3 s / 2 s / 1 s
-           remaining before the local player's decision deadline.
+  Changes: in 1.1.9 the 1.1.8 clip was raised by +6 dB (2.0x linear gain) with
+           a sample-peak ceiling at 0.95 (-0.45 dBFS) to avoid clipping; only
+           six of its 88,200 stereo samples reach the ceiling. Measured decoded
+           loudness rises from about -37.1 to -31.4 dBFS RMS (+5.7 dB), peak
+           -5.1 to -0.1 dBFS. Re-encoded as MP3 44.1 kHz stereo, 192 kbps
+           nominal; duration remains 1.000 s with the original trailing silence.
+  Use:     plays once per second at 3 s / 2 s / 1 s remaining before the local
+           player's own decision deadline (Sound.COUNTDOWN_GAIN_DB = 6.0).
   This asset was supplied directly for Riichi Table; no third-party sound
   library credit or license is asserted for it.
 

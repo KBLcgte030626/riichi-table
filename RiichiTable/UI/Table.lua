@@ -646,17 +646,19 @@ function Table:Refresh()
       local x, y, w, h, rot
       if cfg.kind == "h" then
         local c, r = idx % 7, math.floor(idx / 7)
-        x = cfg.x0 + c * 29
+        x = cfg.x0 + c * (cfg.dx or 29)
         y = cfg.y0 + r * cfg.dy
         w, h = RIVER_W, RIVER_H
       else
         -- Sideways side rivers (left / right neighbours): landscape tiles rotated
         -- 90 degrees toward that neighbour's seat (left neighbour clockwise, right
-        -- neighbour counter-clockwise), in two columns of six. Fill each column
-        -- from the BOTTOM upward, inner (center-side) column first, then the outer
-        -- column starts at the bottom and continues upward; a partial second column
-        -- is therefore bottom-aligned instead of hanging from the top.
-        local c, r = math.floor(idx / 6), 5 - (idx % 6)
+        -- neighbour counter-clockwise), in two columns of six. Inner (center-side)
+        -- column first, then the outer column. The right neighbour reads bottom-up
+        -- on screen (= their own left-to-right); the left neighbour reads top-down
+        -- on screen (= their own left-to-right), with a partial outer column aligned
+        -- to that same starting edge.
+        local c, r = math.floor(idx / 6), idx % 6
+        if not cfg.fromTop then r = 5 - r end
         x = cfg.x0 + c * cfg.dx
         y = cfg.y0 + r * cfg.dy
         w, h = RIVER_H, RIVER_W
@@ -677,15 +679,18 @@ function Table:Refresh()
     end
   end
   -- Horizontal rivers also start against the table centre and extend outward
-  -- toward each player: top's first row is its lowest row (y230, growing upward),
-  -- bottom's first row is its highest row (y440, growing downward).
-  drawRiver(posSeat.top, { kind = "h", x0 = 405, y0 = 230, dy = -40, max = 28 })
+  -- toward each player (top: y230 growing upward; bottom: y440 growing downward).
+  -- Each row reads left-to-right from that player's own seat: bottom uses screen
+  -- x405→, while top (rotated 180°) uses screen x579→405 (dx=-29).
+  drawRiver(posSeat.top, { kind = "h", x0 = 579, y0 = 230, dx = -29, dy = -40, max = 28 })
   drawRiver(posSeat.bottom, { kind = "h", x0 = 405, y0 = 440, dy = 40, max = 28 })
   -- Sideways neighbours: inner column starts at x305 (left) / x682 (right), 37x28
   -- landscape tiles with 40px column pitch and 31px row pitch. With up to four
   -- columns (24 discards) left fits x185..342 and right x682..839, clear of the
   -- player panels (end x164 / start x860) and of the centre console.
-  drawRiver(posSeat.left, { kind = "v", x0 = 305, y0 = 260, dx = -40, dy = 31, rot = "cw", max = 24 })
+  -- Left neighbour (上家): top→bottom on screen = their left→right; right neighbour
+  -- (下家): bottom→top on screen = their left→right.
+  drawRiver(posSeat.left, { kind = "v", x0 = 305, y0 = 260, dx = -40, dy = 31, rot = "cw", fromTop = true, max = 24 })
   drawRiver(posSeat.right, { kind = "v", x0 = 682, y0 = 260, dx = 40, dy = 31, rot = "ccw", max = 24 })
 
   -- Interaction state

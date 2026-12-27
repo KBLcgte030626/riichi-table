@@ -127,6 +127,7 @@ end
 print("== countdown tick asset and Sound playback controls ==========")
 do
   eq(Sound.ASSETS.countdown, "countdown_tick.mp3", "countdown asset registered")
+  eq(Sound.COUNTDOWN_GAIN_DB, 6.0, "countdown asset records the +6 dB 1.1.9 master gain")
   local f = assert(io.open(root .. "/RiichiTable/Media/Sounds/countdown_tick.mp3", "rb"), "countdown_tick.mp3 bundled")
   local head = f:read(3); f:seek("end"); local size = f:seek(); f:close()
   check(head == "ID3" or (head:byte(1) == 0xFF and head:byte(2) >= 0xF0), "countdown asset is a valid MP3 header", tostring(head:byte(1,3)))

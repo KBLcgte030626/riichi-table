@@ -1,6 +1,8 @@
--- Riichi Table - side-river layout UI test (upstream / downstream neighbours)
--- Verifies both side rivers use two columns of six, filled bottom-up, with a
--- partial second column bottom-aligned like the reference side-player view.
+-- Riichi Table - river layout UI test (all four seats)
+-- Every river reads left-to-right from its owner's seat: bottom screen L→R,
+-- top screen R→L, left (上家) screen top→bottom, right (下家) screen bottom→top.
+-- Side rivers use two columns of six with their partial second column aligned
+-- to that same starting edge (left: top-aligned; right: bottom-aligned).
 local root = "."
 if arg and arg[0] then root = arg[0]:match("^(.*)/tests/[^/]+$") or "." end
 local UI = dofile(root .. "/tests/ui_mock.lua")
@@ -74,7 +76,7 @@ check(ses:CreateLocalPractice(rules), "river test: local practice created")
 App:Refresh()
 local tableUI = App.table
 
-print("== side rivers: two columns x six rows, filled bottom-up, partial column bottom-aligned ==")
+print("== rivers: each owner reads left-to-right; left top-down, right bottom-up, top mirrored ==")
 do
   local g = Game.new(990101, ses.room.members, rules)
   local f = fillerHand()
@@ -85,9 +87,9 @@ do
   local D1, D2, D3, D4 = {}, {}, {}, {}
   for i = 1, 11 do
     local t = (i - 1) % 34 + 1
-    D1[#D1 + 1] = discard(cid(t, 1))
+    D1[#D1 + 1] = discard(cid(t, 1), i == 1 or i == 8)
     D2[#D2 + 1] = discard(cid((t + 5) % 34 + 1, 2), i == 6 or i == 11)
-    D3[#D3 + 1] = discard(cid((t + 10) % 34 + 1, 3))
+    D3[#D3 + 1] = discard(cid((t + 10) % 34 + 1, 3), i == 1 or i == 8)
     D4[#D4 + 1] = discard(cid((t + 15) % 34 + 1, 4), i == 1 or i == 7)
   end
   setupState(g, {
@@ -134,9 +136,10 @@ do
     for _, r in ipairs(list) do if r.y == y then n = n + 1 end end
     return n
   end
-  -- Horizontal rivers also start against the table centre and grow outward:
-  -- top's first row is the lower row y230 (seven tiles), second row y190 (four);
-  -- bottom's first row is the upper row y440 (seven), second row y480 (four).
+  -- Horizontal rivers start against the table centre and grow outward: top's
+  -- first row is y230 (seven), second y190 (four); bottom's first row is y440
+  -- (seven), second y480 (four). Each row reads left-to-right for its owner:
+  -- top is mirrored horizontally on screen, bottom uses normal screen order.
   eq(countAtY(top, 230), 7, "top river fills the center-side row y230 first with seven tiles")
   eq(countAtY(top, 190), 4, "top river second row y190 extends outward toward the top player")
   eq(countAtY(bottom, 440), 7, "bottom river fills the center-side row y440 first with seven tiles")
@@ -166,37 +169,47 @@ do
     check(r.texPath:find("tiles.tga", 1, true) ~= nil and r.texPath:find("tiles_river.tga", 1, true) == nil, "bottom river uses the original upright atlas", r.texPath)
   end
 
-  local function byX(list, x)
+  local function byX(list, x, topFirst)
     local out = {}
     for _, r in ipairs(list) do if r.x == x then out[#out + 1] = r end end
-    table.sort(out, function(a, b) return a.y > b.y end) -- bottom (largest y) first
+    table.sort(out, function(a, b)
+      if topFirst then return a.y < b.y end -- top (smallest y) first
+      return a.y > b.y -- bottom (largest y) first
+    end)
     return out
   end
-  -- Inner (center-side) column is filled first, bottom-up, then the outer column.
-  local lInner, lOuter = byX(left, 305), byX(left, 265)
+  -- Left neighbour (上家): inner column first, top-down on screen (= their own
+  -- left-to-right), then outer column top-down; partial outer column top-aligned.
+  local lInner, lOuter = byX(left, 305, true), byX(left, 265, true)
   eq(#lInner, 6, "left river inner column holds the first six sideways tiles"); eq(#lOuter, 5, "left river outer column holds the next five tiles")
-  local rInner, rOuter = byX(right, 682), byX(right, 722)
+  -- Right neighbour (下家): inner column first, bottom-up on screen (= their own
+  -- left-to-right), then outer column bottom-up; partial outer column bottom-aligned.
+  local rInner, rOuter = byX(right, 682, false), byX(right, 722, false)
   eq(#rInner, 6, "right river inner column holds the first six sideways tiles"); eq(#rOuter, 5, "right river outer column holds the next five tiles")
 
-  -- Landscape rows: y = 260 + r*31, bottom row (discard 1) first, then upward.
-  -- A five-tile outer column fills bottom rows 1..5 and leaves the top row empty.
-  local ysInner6 = { 415, 384, 353, 322, 291, 260 }
-  local ysOuter5 = { 415, 384, 353, 322, 291 }
-  for idx, spec in ipairs({ { lInner, ysInner6 }, { lOuter, ysOuter5 } }) do
+  -- Landscape rows y = 260 + r*31. Left: first six go top→bottom (260..415),
+  -- then the outer five top→bottom (260..384). Right: first six go bottom→top
+  -- (415..260), then the outer five bottom→top (415..291).
+  local lYsInner6 = { 260, 291, 322, 353, 384, 415 }
+  local lYsOuter5 = { 260, 291, 322, 353, 384 }
+  local rYsInner6 = { 415, 384, 353, 322, 291, 260 }
+  local rYsOuter5 = { 415, 384, 353, 322, 291 }
+  for idx, spec in ipairs({ { lInner, lYsInner6 }, { lOuter, lYsOuter5 } }) do
     local cols, ys = spec[1], spec[2]
     for i = 1, #ys do
       local tile = cols[i]
       check(tile ~= nil and tile.y == ys[i], "left river " .. (idx == 1 and "inner" or "outer") .. " column discard " .. i .. " y=" .. ys[i], tile and tile.y)
     end
   end
-  for idx, spec in ipairs({ { rInner, ysInner6 }, { rOuter, ysOuter5 } }) do
+  for idx, spec in ipairs({ { rInner, rYsInner6 }, { rOuter, rYsOuter5 } }) do
     local cols, ys = spec[1], spec[2]
     for i = 1, #ys do
       local tile = cols[i]
       check(tile ~= nil and tile.y == ys[i], "right river " .. (idx == 1 and "inner" or "outer") .. " column discard " .. i .. " y=" .. ys[i], tile and tile.y)
     end
   end
-  check(ysOuter5[1] == 415 and ysInner6[6] == 260, "outer second column is bottom-aligned while inner column spans all six sideways rows")
+  check(lYsOuter5[1] == 260 and lYsInner6[6] == 415, "left outer second column is top-aligned while inner column spans all six sideways rows")
+  check(rYsOuter5[1] == 415 and rYsInner6[6] == 260, "right outer second column is bottom-aligned while inner column spans all six sideways rows")
 
   local function markedAt(list, x, y)
     for _, r in ipairs(list) do
@@ -204,10 +217,16 @@ do
     end
     return false
   end
-  check(markedAt(left, 305, 415), "left river discard 1 sits at bottom of inner column")
-  check(markedAt(left, 265, 415), "left river discard 7 starts outer column at bottom, directly beside discard 6")
+  check(markedAt(left, 305, 260), "left river discard 1 sits at top of inner column (owner's visual left)")
+  check(markedAt(left, 265, 260), "left river discard 7 starts top-aligned outer column at top (owner's visual left)")
+  check(not markedAt(left, 305, 415) and not markedAt(left, 265, 415), "left river marks are no longer at the bottom row")
   check(markedAt(right, 682, 260), "right river discard 6 sits at top of full inner column")
   check(markedAt(right, 722, 291), "right river discard 11 sits at top of the bottom-aligned outer column, one row below the block top")
+  check(markedAt(bottom, 405, 440), "bottom owner's discard 1 starts at screen left of first row")
+  check(markedAt(bottom, 405, 480), "bottom owner's discard 8 starts at screen left of second row")
+  check(markedAt(top, 579, 230), "top owner's discard 1 starts at screen right (their visual left) of first row")
+  check(markedAt(top, 579, 190), "top owner's discard 8 starts at screen right (their visual left) of second row")
+  check(not markedAt(top, 405, 230) and not markedAt(top, 405, 190), "top river discards no longer start at screen left")
   -- Re-drawing the same state must not duplicate or shift side-river tiles.
   App:Refresh()
   local again = 0
