@@ -573,36 +573,103 @@ function Table:SeatSubText(st, seat, absolute)
   return table.concat(parts, " · ")
 end
 
-function Table:DrawMiniTiles(st, seat, startX, startY, cols, mw, mh, stepX, stepY, aka, pool, doraTypes)
-  local c, r = 0, 0
-  local backs = #st.hands[seat]
-  for i = 1, backs do
-    if c >= cols then c = 0; r = r + 1 end
+-- Opponents' concealed hands and exposed melds.
+--
+-- Top/opposite: one upright horizontal row of backs. Melds get their own
+-- horizontal row underneath (toward the top player's river), centred beneath
+-- the hand row and never wrapped back into the hand line.
+-- Left/right neighbours: a single vertical line (one row from that player's
+-- seat) of sideways backs using the same river atlas/bank as their rivers.
+-- Their melds sit in a sideways column on the river/centre side of the hand,
+-- also in one line, with compact sizes only when many kan tiles need to fit.
+function Table:DrawMiniTiles(st, seat, pos, aka, pool, doraTypes)
+  local function addBack(x, y, w, h, rot)
     pool:Add({
-      cell = Theme.CELL_BACK, x = startX + c * stepX, y = startY + r * stepY, w = mw, h = mh,
+      cell = Theme.CELL_BACK, x = x, y = y, w = w, h = h, riverRot = rot,
       tipTitle = "手牌", tipLines = { "对手的暗牌" },
     })
-    c = c + 1
   end
-  local melds = st.melds[seat]
-  for mi = 1, #melds do
-    local m = melds[mi]
-    if c > 0 then c = c + 1 end
-    if c >= cols then c = 0; r = r + 1 end
-    for ti = 1, #m.tiles do
-      if c >= cols then c = 0; r = r + 1 end
-      local id = m.tiles[ti]
-      local badge, isTypeDora, isAka = doraMark(id, aka, doraTypes)
-      local lines = { "副露 · " .. (MELD_LABEL[m.kind] or "鸣牌") }
-      local dtip = doraTip(isTypeDora, isAka)
-      if dtip then lines[#lines + 1] = dtip end
-      local hopt = hoverOpts(Hand.typeOf(id), self.hoverType)
-      pool:Add({
-        cell = Theme.CellForTile(id, aka, false), x = startX + c * stepX, y = startY + r * stepY, w = mw, h = mh,
-        dora = badge, dim = hopt.dim, tint = hopt.tint,
-        tipTitle = Hand.tileName(id, aka), tipLines = lines,
-      })
-      c = c + 1
+  local function addMeld(id, m, x, y, w, h, rot)
+    local badge, isTypeDora, isAka = doraMark(id, aka, doraTypes)
+    local lines = { "副露 · " .. (MELD_LABEL[m.kind] or "鸣牌") }
+    local dtip = doraTip(isTypeDora, isAka)
+    if dtip then lines[#lines + 1] = dtip end
+    local hopt = hoverOpts(Hand.typeOf(id), self.hoverType)
+    pool:Add({
+      cell = Theme.CellForTile(id, aka, false), x = x, y = y, w = w, h = h, riverRot = rot,
+      dora = badge, dim = hopt.dim, tint = hopt.tint,
+      tipTitle = Hand.tileName(id, aka), tipLines = lines,
+    })
+  end
+  local melds = st.melds[seat] or {}
+  local backs = #st.hands[seat]
+  local meldTiles = 0
+  for mi = 1, #melds do meldTiles = meldTiles + #melds[mi].tiles end
+
+  if pos == "top" then
+    local hx, hy, mw, mh, step = 452, 71, 20, 27, 21
+    local rightLimit = 724
+    if backs > 1 then
+      step = math.max(18, math.min(step, math.floor((rightLimit - hx - mw) / (backs - 1))))
+    end
+    for i = 1, backs do addBack(hx + (i - 1) * step, hy, mw, mh) end
+    if meldTiles > 0 then
+      local gap, mmw, mmh = 4, 20, 27
+      local avail = rightLimit - hx
+      local total = meldTiles * mmw + gap * (#melds - 1)
+      if total > avail then
+        local scale = avail / total
+        mmw = math.max(12, math.floor(20 * scale))
+        mmh = math.max(16, math.floor(27 * scale))
+        gap = 3
+        total = meldTiles * mmw + gap * (#melds - 1)
+        while total > avail and mmw > 12 do
+          mmw = mmw - 1; mmh = math.max(14, math.floor(mmw * 27 / 20))
+          total = meldTiles * mmw + gap * (#melds - 1)
+        end
+      end
+      local handRight = backs > 0 and (hx + (backs - 1) * step + mw) or hx
+      local mx = math.floor((hx + handRight) / 2 - total / 2)
+      mx = math.max(hx, math.min(rightLimit - total, mx))
+      local my = 102
+      for mi = 1, #melds do
+        local m = melds[mi]
+        for ti = 1, #m.tiles do
+          addMeld(m.tiles[ti], m, mx, my, mmw, mmh)
+          mx = mx + mmw
+        end
+        if mi < #melds then mx = mx + gap end
+      end
+    end
+    return
+  end
+
+  local rot = pos == "left" and "cw" or "ccw"
+  local availH = 226
+  local hpitch = backs > 0 and math.min(17, math.floor(availH / backs)) or 17
+  local hh = math.min(20, hpitch + 3)
+  local hw = math.max(18, math.floor(hh * 27 / 20))
+  local hx = pos == "left" and 30 or (1024 - 30 - hw)
+  local hy = 242
+  for i = 1, backs do addBack(hx, hy + (i - 1) * hpitch, hw, hh, rot) end
+  if meldTiles > 0 then
+    local gap = 3
+    local mpitch = math.min(17, math.floor((availH - gap * (#melds - 1) - 3) / math.max(1, meldTiles)))
+    mpitch = math.max(1, mpitch)
+    local mmh = math.min(20, mpitch + 3)
+    local mmw = math.max(16, math.floor(mmh * 27 / 20))
+    local total = (meldTiles - 1) * mpitch + gap * (#melds - 1) + mmh
+    local handExtent = backs > 0 and ((backs - 1) * hpitch + hh) or 0
+    local my = math.floor(hy + handExtent / 2 - total / 2)
+    my = math.max(hy, math.min(468 - total, my))
+    local mx = pos == "left" and (hx + hw + 8) or (hx - mmw - 8)
+    for mi = 1, #melds do
+      local m = melds[mi]
+      for ti = 1, #m.tiles do
+        addMeld(m.tiles[ti], m, mx, my, mmw, mmh, rot)
+        my = my + mpitch
+      end
+      if mi < #melds then my = my + gap end
     end
   end
 end
@@ -660,9 +727,7 @@ function Table:Refresh()
 
   -- Player panels
   for pos, cfg in pairs({
-    top = { miniX = 452, miniY = 71, cols = 13, mw = 20, mh = 27, sx = 21, sy = 30 },
-    left = { miniX = 33, miniY = 250, cols = 5, mw = 21, mh = 28, sx = 23, sy = 30 },
-    right = { miniX = 882, miniY = 250, cols = 5, mw = 21, mh = 28, sx = 23, sy = 30 },
+    top = {}, left = {}, right = {},
   }) do
     local seat = posSeat[pos]
     local info = self.pos[pos]
@@ -673,7 +738,7 @@ function Table:Refresh()
     info.score:SetText(Util.comma(score))
     info.score:SetTextColor(score < 0 and Theme.C.red[1] or Theme.C.gold[1], score < 0 and Theme.C.red[2] or Theme.C.gold[2], score < 0 and Theme.C.red[3] or Theme.C.gold[3], 1)
     info.sub:SetText(self:SeatSubText(st, seat, true))
-    self:DrawMiniTiles(st, seat, cfg.miniX, cfg.miniY, cfg.cols, cfg.mw, cfg.mh, cfg.sx, cfg.sy, aka, pool, doraTypes)
+    self:DrawMiniTiles(st, seat, pos, aka, pool, doraTypes)
   end
   -- Absolute bottom seat info
   local binfo = self.pos.bottom

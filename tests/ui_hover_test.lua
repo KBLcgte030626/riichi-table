@@ -149,11 +149,115 @@ do
   end
 
   local base = snapshot()
+  UI:Capture("opponent_hands")
   local c0 = countKinds(base)
   check(c0.river == 24, "hover fixture: four rivers x six discards", c0.river)
   check(c0.meld == 12, "hover fixture: own meld + three opponent public melds", c0.meld)
   check(c0.hand == 11, "hover fixture: eleven concealed hand tiles", c0.hand)
   for _, r in ipairs(base) do check(isNormal(r), "hover baseline: all tiles unfiltered", r.kind .. ":" .. tostring(r.typ)) end
+
+  -- Opponent concealed hands and melds: top one horizontal row with its melds
+  -- in a separate row below (river side); side seats one sideways column of
+  -- landscape backs (same rotated atlas/bank as their river) with melds in a
+  -- single sideways column toward the centre/river, never winding back into
+  -- the hand line. The fixture has 10 backs + one 3-tile meld for every opponent.
+  local function opponentTiles()
+    local out = {
+      backs = { top = {}, left = {}, right = {} },
+      melds = { top = {}, left = {}, right = {} },
+    }
+    for _, item in ipairs(tableUI.pool.items) do
+      local b = item.frame; local d = b.data
+      if b:IsShown() and d and d.tipLines then
+        local rb = b:Resolve(); local pos
+        if rb.top < 150 then pos = "top" elseif rb.left < 200 then pos = "left" elseif rb.left > 824 then pos = "right" end
+        if pos == "left" and rb.top < 150 then pos = nil end
+        -- Own melds sit at the bottom (y~610); exclude anything below the side panels.
+        if pos and pos ~= "top" and rb.top >= 470 then pos = nil end
+        if pos then
+          local rec = {
+            x = math.floor(rb.left + 0.5), y = math.floor(rb.top + 0.5),
+            w = math.floor(b:GetWidth() + 0.5), h = math.floor(b:GetHeight() + 0.5),
+            texPath = d.tex and d.tex.texPath or "",
+          }
+          if d.tipTitle == "手牌" and d.tipLines[1] == "对手的暗牌" then out.backs[pos][#out.backs[pos] + 1] = rec end
+          if d.tipLines[1] and d.tipLines[1]:find("副露", 1, true) == 1 then out.melds[pos][#out.melds[pos] + 1] = rec end
+        end
+      end
+    end
+    for _, group in ipairs({"backs", "melds"}) do
+      for _, pos in ipairs({"top", "left", "right"}) do
+        table.sort(out[group][pos], function(a, b) return a.y < b.y or (a.y == b.y and a.x < b.x) end)
+      end
+    end
+    return out
+  end
+  local opp = opponentTiles()
+  for _, pos in ipairs({"top", "left", "right"}) do
+    eq(#opp.backs[pos], 10, "opponent " .. pos .. " has ten concealed backs")
+    eq(#opp.melds[pos], 3, "opponent " .. pos .. " has one three-tile meld")
+  end
+
+  -- Top: one upright row of backs, with the meld on a second row below (y102).
+  local topHandY, topHandBottom = opp.backs.top[1].y, 0
+  for i, r in ipairs(opp.backs.top) do
+    eq(r.y, topHandY, "top hand stays in one horizontal row (back " .. i .. ")")
+    if i > 1 then check(r.x > opp.backs.top[i - 1].x, "top hand backs run left-to-right without wrapping") end
+    check(r.texPath:find("tiles.tga", 1, true) ~= nil and r.texPath:find("tiles_river.tga", 1, true) == nil, "top hand uses upright tile atlas")
+    eq(r.w, 20, "top hand back width 20"); eq(r.h, 27, "top hand back height 27")
+    topHandBottom = r.y + r.h
+  end
+  eq(topHandY, 71, "top hand row remains at y71"); eq(topHandBottom, 98, "top hand row bottom is y98")
+  eq(opp.melds.top[1].y, 102, "top meld row starts below the hand row at y102")
+  for i, r in ipairs(opp.melds.top) do
+    eq(r.y, 102, "top meld tile " .. i .. " stays in the single row below the hand")
+    if i > 1 then check(r.x > opp.melds.top[i - 1].x, "top meld tiles continue left-to-right without wrapping") end
+    check(r.texPath:find("tiles.tga", 1, true) ~= nil and r.texPath:find("tiles_river.tga", 1, true) == nil, "top melds stay upright")
+    check(r.x >= 452 and r.x + r.w <= 724, "top meld row stays within the hand-row safe area")
+    check(r.y >= topHandBottom + 4, "top melds sit clearly below the green backs")
+    check(r.y + r.h <= 132, "top meld row stays inside the top player panel")
+  end
+  check(opp.melds.top[3].x + opp.melds.top[3].w <= 724, "all three 5p tiles fit below the hand without a second line")
+
+  -- Left: single vertical line of landscape backs; meld column is to its right (river side).
+  eq(opp.backs.left[1].x, 30, "left hand column starts at x30")
+  for i, r in ipairs(opp.backs.left) do
+    eq(r.x, 30, "left hand backs stay in one column (back " .. i .. ")")
+    if i > 1 then check(r.y > opp.backs.left[i - 1].y, "left hand column runs top-to-bottom as one line") end
+    check(r.w == 27 and r.h == 20, "left hand backs are sideways landscape 27x20", tostring(r.w) .. "x" .. tostring(r.h))
+    check(r.texPath:find("tiles_river.tga", 1, true) ~= nil, "left hand backs use the clockwise sideways river atlas")
+    check(r.x >= 12 and r.x + r.w <= 164 and r.y >= 242 and r.y + r.h <= 470, "left hand column fits its side panel")
+  end
+  eq(opp.backs.left[1].y, 242, "left hand column starts at y242")
+  eq(opp.melds.left[1].x, 65, "left meld column sits on the river side (right) of the hand at x65")
+  for i, r in ipairs(opp.melds.left) do
+    eq(r.x, 65, "left meld tile " .. i .. " stays in the single river-side column")
+    if i > 1 then check(r.y > opp.melds.left[i - 1].y, "left meld tiles continue top-to-bottom without wrapping") end
+    check(r.w == 27 and r.h == 20, "left meld tiles are sideways landscape 27x20")
+    check(r.texPath:find("tiles_river.tga", 1, true) ~= nil, "left meld tiles use the sideways river atlas")
+    check(r.x > opp.backs.left[1].x + opp.backs.left[1].w, "left melds are on the river side of the hand column")
+    check(r.x >= 12 and r.x + r.w <= 164 and r.y >= 242 and r.y + r.h <= 470, "left meld column fits its side panel")
+  end
+
+  -- Right: mirrored column, with melds toward the centre (left of the hand).
+  eq(opp.backs.right[1].x, 967, "right hand column starts at x967")
+  for i, r in ipairs(opp.backs.right) do
+    eq(r.x, 967, "right hand backs stay in one column (back " .. i .. ")")
+    if i > 1 then check(r.y > opp.backs.right[i - 1].y, "right hand column runs top-to-bottom as one line") end
+    check(r.w == 27 and r.h == 20, "right hand backs are sideways landscape 27x20", tostring(r.w) .. "x" .. tostring(r.h))
+    check(r.texPath:find("tiles_river.tga", 1, true) ~= nil, "right hand backs use the sideways river atlas")
+    check(r.x >= 860 and r.x + r.w <= 1012 and r.y >= 242 and r.y + r.h <= 470, "right hand column fits its side panel")
+  end
+  eq(opp.backs.right[1].y, 242, "right hand column starts at y242")
+  eq(opp.melds.right[1].x, 932, "right meld column sits on the river side (left) of the hand at x932")
+  for i, r in ipairs(opp.melds.right) do
+    eq(r.x, 932, "right meld tile " .. i .. " stays in the single river-side column")
+    if i > 1 then check(r.y > opp.melds.right[i - 1].y, "right meld tiles continue top-to-bottom without wrapping") end
+    check(r.w == 27 and r.h == 20, "right meld tiles are sideways landscape 27x20")
+    check(r.texPath:find("tiles_river.tga", 1, true) ~= nil, "right meld tiles use the sideways river atlas")
+    check(r.x + r.w < opp.backs.right[1].x, "right melds are on the river side of the hand column")
+    check(r.x >= 860 and r.x + r.w <= 1012 and r.y >= 242 and r.y + r.h <= 470, "right meld column fits its side panel")
+  end
 
   -- Six discards per side river: one column of rotated 37x28 landscape tiles on
   -- the inner column, and center-first horizontal rows for top / bottom.
@@ -233,6 +337,52 @@ do
   App:Refresh()
   check(tableUI.hoverType == nil, "refresh clears a stale hover type no longer present in own hand")
   for _, r in ipairs(snapshot()) do check(isNormal(r), "stale hover clears all river/meld filters") end
+
+  -- Extreme layout: four 4-tile kan melds for top and left (16 public tiles each),
+  -- and a 14-tile dealer hand for right. Everything must remain one line/column
+  -- with no wrapping and stay inside its player panel.
+  local gx = Game.new(990199, ses.room.members, rules)
+  local function kanMeld(t) return { kind = "minkan", tiles = { cid(t,1), cid(t,2), cid(t,3), cid(t,4) } } end
+  local topKans = { kanMeld(2), kanMeld(3), kanMeld(4), kanMeld(6) }
+  local leftKans = { kanMeld(7), kanMeld(8), kanMeld(9), kanMeld(10) }
+  local right14 = {}
+  for i = 1, 14 do right14[i] = cid((i - 1) % 13 + 1, math.floor((i - 1) / 13) % 4 + 1) end
+  setupState(gx, {
+    phase = "discard", turnSeat = 1, drawnTile = nil,
+    -- Relative to bottom seat1: seat2 = right, seat3 = top, seat4 = left.
+    hands = { ownHand, right14, { cid(14,1) }, { cid(14,3) } },
+    melds = { M1, {}, topKans, leftKans }, discards = { D1, D2, D3, D4 },
+    liveWall = dummyWall(20, 31), deadWall = makeDead(), doraIndicators = { cid(4,1) },
+  })
+  gx.state.handSerial = 2
+  ses.game = gx; ses.gameId = "GHOVER2"; ses.seq = 2; ses.mySeat = 1
+  ses.autoSeats = { [2] = true, [3] = true, [4] = true }
+  tableUI.hoverType = nil; tableUI.riichiMode = false
+  App:Refresh()
+  local ox = opponentTiles()
+  eq(#ox.backs.top, 1, "extreme fixture: top has one concealed back")
+  eq(#ox.melds.top, 16, "extreme fixture: top has four four-tile kans")
+  for i, r in ipairs(ox.melds.top) do
+    eq(r.y, 102, "extreme top kan tile " .. i .. " stays in the single meld row below hand")
+    if i > 1 then check(r.x > ox.melds.top[i - 1].x, "extreme top kan column continues without wrapping") end
+    check(r.x >= 452 and r.x + r.w <= 724 and r.y + r.h <= 132, "extreme top 16 meld tiles fit inside panel")
+  end
+  eq(#ox.backs.left, 1, "extreme fixture: left has one concealed back")
+  eq(#ox.melds.left, 16, "extreme fixture: left has four four-tile kans")
+  for i, r in ipairs(ox.melds.left) do
+    eq(r.x, 65, "extreme left kan tile " .. i .. " stays in the single sideways column")
+    if i > 1 then check(r.y > ox.melds.left[i - 1].y, "extreme left kan column continues without wrapping") end
+    check(r.w > r.h and r.texPath:find("tiles_river.tga", 1, true) ~= nil, "extreme left kan tiles stay sideways")
+    check(r.x >= 12 and r.x + r.w <= 164 and r.y >= 242 and r.y + r.h <= 470, "extreme left 16 kan tiles fit inside panel")
+  end
+  eq(#ox.backs.right, 14, "extreme fixture: right dealer has fourteen concealed backs")
+  eq(#ox.melds.right, 0, "extreme fixture: right has no melds")
+  for i, r in ipairs(ox.backs.right) do
+    eq(r.x, 969, "extreme right dealer back " .. i .. " stays in the single column")
+    if i > 1 then check(r.y > ox.backs.right[i - 1].y, "extreme right dealer column runs one line without wrapping") end
+    check(r.w > r.h and r.texPath:find("tiles_river.tga", 1, true) ~= nil, "extreme right dealer backs stay sideways")
+    check(r.x >= 860 and r.x + r.w <= 1012 and r.y >= 242 and r.y + r.h <= 470, "extreme right 14 backs fit inside panel")
+  end
 end
 
 print(string.format("UI HOVER: %d passed, %d failed", passed, failed))
