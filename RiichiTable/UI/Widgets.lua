@@ -139,7 +139,12 @@ function Widgets.TilePool(parent, level, maxCount)
       -- onEnter may Refresh the table (hover filters / wait hints) and replace
       -- self.data with freshly computed tooltip lines; show those latest lines.
       local tipData = self.data or d
-      if tipData.tipTitle or tipData.tipLines then Widgets.ShowTip(self, tipData.tipTitle, tipData.tipLines) end
+      if tipData.waitPreview then
+        -- The table's rich tenpai card replaces the plain GameTooltip for this hover.
+        if GameTooltip then GameTooltip:Hide() end
+      elseif tipData.tipTitle or tipData.tipLines then
+        Widgets.ShowTip(self, tipData.tipTitle, tipData.tipLines)
+      end
     end)
     b:SetScript("OnLeave", function(self)
       local d = self.data
@@ -203,7 +208,7 @@ function Widgets.TilePool(parent, level, maxCount)
     end
     b.data = {
       tex = tex, tint = opts.tint, onEnter = opts.onEnter, onLeave = opts.onLeave,
-      onClick = opts.onClick, onRightClick = opts.onRightClick, tipTitle = opts.tipTitle, tipLines = opts.tipLines,
+      onClick = opts.onClick, onRightClick = opts.onRightClick, tipTitle = opts.tipTitle, tipLines = opts.tipLines, waitPreview = opts.waitPreview,
       meta = opts.meta, tileId = opts.tileId,
     }
     if opts.onClick or opts.onRightClick or opts.tipTitle or opts.tipLines or opts.onEnter then

@@ -24,6 +24,21 @@ local DOCK_COMPACT_X, DOCK_COMPACT_Y, DOCK_COMPACT_W, DOCK_COMPACT_H = 610, 472,
 local DOCK_COMPACT_AVAIL = 238
 local COMPACT_BUTTON_H = 56
 
+-- Rich own-hand tenpai preview: real wait tile faces with per-wait ron/tsumo
+-- han, shown in place of the plain GameTooltip while hovering a discard that
+-- leaves tenpai. Up to 13 waits fit in one or two rows.
+local HOVER_CARD_ITEM_W = 102
+local HOVER_CARD_TILE_W, HOVER_CARD_TILE_H = 48, 64
+local HOVER_CARD_LABEL_H = 15
+local HOVER_CARD_ROW_PITCH = 108
+local HOVER_CARD_MAX_WAITS = 13
+
+local function hoverBox(fs, parent, x, y, w, h)
+  fs:ClearAllPoints()
+  fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+  fs:SetSize(w, h)
+end
+
 local MELD_LABEL = { chi = "吃", pon = "碰", ankan = "暗杠", minkan = "明杠", kakan = "加杠" }
 
 -- Own-hand hover assistance: hovering one of your hand tiles tints every river
@@ -222,6 +237,42 @@ function Table:Build(app)
   self.tenpaiWaits = {}
 
   self.pool = Widgets.TilePool(view, 6, 240)
+
+  -- Rich tenpai hover card. It is a mouse-transparent overlay above the table:
+  -- each wait gets its actual tile face, followed by ron and tsumo han labels.
+  local hoverCard = CreateFrame("Frame", nil, view)
+  hoverCard:SetSize(300, 180)
+  hoverCard:SetPoint("TOPLEFT", view, "TOPLEFT", 362, -260)
+  hoverCard:SetFrameLevel(30)
+  hoverCard:EnableMouse(false)
+  hoverCard:Hide()
+  self.hoverCard = hoverCard
+  local hoverBg = hoverCard:CreateTexture(nil, "BACKGROUND")
+  hoverBg:SetColorTexture(0.012, 0.061, 0.051, 0.975)
+  hoverBg:SetAllPoints(hoverCard)
+  self.hoverBg = hoverBg
+  self.hoverBorder = {}
+  for i = 1, 4 do
+    local tex = hoverCard:CreateTexture(nil, "BORDER")
+    tex:SetColorTexture(0.93, 0.80, 0.52, 0.72)
+    self.hoverBorder[i] = tex
+  end
+  self.hoverTitle = Theme.Label(hoverCard, "", "BOLD", 16, Theme.C.goldBright, 16, 10, 290, 20, "LEFT", "MIDDLE")
+  self.hoverCount = Theme.Label(hoverCard, "", "REGULAR", 12, Theme.C.muted, 16, 10, 120, 18, "RIGHT", "MIDDLE")
+  self.hoverHint = Theme.Label(hoverCard, "", "REGULAR", 12, Theme.C.cream, 16, 10, 280, HOVER_CARD_LABEL_H, "LEFT", "MIDDLE")
+  self.hoverNote = Theme.Label(hoverCard, "", "REGULAR", 12, Theme.C.gold, 16, 10, 280, HOVER_CARD_LABEL_H, "LEFT", "MIDDLE")
+  self.hoverRonLabels = {}
+  self.hoverTsumoLabels = {}
+  for i = 1, HOVER_CARD_MAX_WAITS do
+    local rl = Theme.Label(hoverCard, "", "BOLD", 12, Theme.C.goldBright, 0, 0, HOVER_CARD_ITEM_W, HOVER_CARD_LABEL_H, "CENTER", "MIDDLE")
+    local tl = Theme.Label(hoverCard, "", "REGULAR", 12, Theme.C.cream, 0, 0, HOVER_CARD_ITEM_W, HOVER_CARD_LABEL_H, "CENTER", "MIDDLE")
+    rl:Hide(); tl:Hide()
+    self.hoverRonLabels[i] = rl
+    self.hoverTsumoLabels[i] = tl
+  end
+  self.hoverPool = Widgets.TilePool(hoverCard, 40, HOVER_CARD_MAX_WAITS)
+  self.hoverPreview = nil
+
   self.riichiMode = false
   self.timerKey = nil
   self.timerSeenAt = nil
@@ -713,6 +764,7 @@ function Table:Refresh()
   if self.riichiMode and (st.phase ~= "discard" or st.turnSeat ~= mySeat or #riichiList == 0) then self.riichiMode = false end
 
   local specs = {}
+  local hoverRichPreview = nil
   local promptText, hintBase = "", ""
   local now = self.app:Now()
 
@@ -777,6 +829,16 @@ function Table:Refresh()
       -- normal table refreshes cheap.
       if hovered and myDiscardTurn and (canDiscard or (self.riichiMode and canRiichi)) and ses.game.getDiscardWaitInfo then
         waitInfo = ses.game:getDiscardWaitInfo(mySeat, id)
+      end
+      local richWait = nil
+      if waitInfo and #waitInfo.waits > 0 then
+        richWait = true
+        hoverRichPreview = {
+          info = waitInfo, tileId = id, tileName = Hand.tileName(id, aka),
+          riichiMode = self.riichiMode, riichiSet = riichiSet[id] ~= nil,
+          riichiBonus = ((not st.anyCall) and (not st.hasDiscarded[mySeat])) and 2 or 1,
+          alreadyRiichi = (st.riichi[mySeat] or 0) > 0,
+        }
       end
       local function appendWaitHints(info)
         if not info or #info.waits == 0 then return false end
@@ -849,6 +911,7 @@ function Table:Refresh()
         dim = (self.riichiMode and not canRiichi) or false,
         alpha = (self.riichiMode and not canRiichi) and 0.55 or 1,
         tipTitle = Hand.tileName(id, aka), tipLines = lines,
+        waitPreview = richWait,
         onClick = onClick, onRightClick = onRight,
         onEnter = onEnter, onLeave = onLeave,
         meta = action, tileId = id,
@@ -1069,8 +1132,108 @@ function Table:Refresh()
     self.footerRight:SetText("房间 " .. room.roomId .. " · 房主 " .. ses:GetHostName() .. " · " .. ruleTag)
   end
 
+  self:DrawHoverPreview(hoverRichPreview, st, aka)
   pool:Finish()
   self:UpdateClock(now)
+end
+
+function Table:DrawHoverPreview(preview, st, aka)
+  local card = self.hoverCard
+  if not card then return end
+  self.hoverPool:Begin()
+  if not preview or not preview.info or #(preview.info.waits or {}) == 0 then
+    self.hoverPreview = nil
+    self.hoverPool:Finish()
+    card:Hide()
+    return
+  end
+  local info = preview.info
+  local waits = info.waits
+  local n = #waits
+  local cols = n <= 7 and n or math.ceil(n / 2)
+  local rows = math.ceil(n / cols)
+  local gridW = cols * HOVER_CARD_ITEM_W
+  local cardW = math.max(300, gridW + 36)
+  local gridTop = 40
+  local gridH = (rows - 1) * HOVER_CARD_ROW_PITCH + HOVER_CARD_TILE_H + 36
+  local hintY = gridTop + gridH + 6
+  local note = nil
+  if preview.riichiSet then
+    note = "立直后各 +" .. tostring(preview.riichiBonus or 1) .. " 番（另计一发、里宝牌）"
+  elseif preview.alreadyRiichi then
+    note = "（以上未计里宝牌）"
+  end
+  local noteY = hintY + 17
+  local cardH = note and (noteY + HOVER_CARD_LABEL_H + 12) or (hintY + HOVER_CARD_LABEL_H + 11)
+  local x = math.floor((Theme.WIDTH - cardW) / 2)
+  local y = 456 - cardH
+  card:ClearAllPoints()
+  card:SetPoint("TOPLEFT", self.view, "TOPLEFT", x, -y)
+  card:SetSize(cardW, cardH)
+  local top = self.hoverBorder[1]
+  top:ClearAllPoints(); top:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0); top:SetSize(cardW, 2)
+  local bottom = self.hoverBorder[2]
+  bottom:ClearAllPoints(); bottom:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -(cardH - 2)); bottom:SetSize(cardW, 2)
+  local left = self.hoverBorder[3]
+  left:ClearAllPoints(); left:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -2); left:SetSize(2, cardH - 4)
+  local right = self.hoverBorder[4]
+  right:ClearAllPoints(); right:SetPoint("TOPLEFT", card, "TOPLEFT", cardW - 2, -2); right:SetSize(2, cardH - 4)
+
+  local title = (preview.riichiMode and "立直并打出 " or "打出 ") .. (preview.tileName or "?") .. " 后听牌"
+  hoverBox(self.hoverTitle, card, 16, 10, cardW - 140, 20)
+  Theme.SetLabel(self.hoverTitle, title, Theme.C.goldBright)
+  self.hoverCount:ClearAllPoints()
+  self.hoverCount:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -11)
+  self.hoverCount:SetSize(120, 18)
+  self.hoverCount:SetJustifyH("RIGHT")
+  Theme.SetLabel(self.hoverCount, "可胡 " .. tostring(n) .. " 种", Theme.C.muted)
+
+  local hint
+  if preview.riichiMode then
+    hint = "点击立直并打出此牌"
+  else
+    hint = "点击打出此牌" .. (preview.riichiSet and " · 可立直" or "")
+  end
+  hoverBox(self.hoverHint, card, 16, hintY, cardW - 32, HOVER_CARD_LABEL_H)
+  Theme.SetLabel(self.hoverHint, hint, Theme.C.cream)
+  if note then
+    hoverBox(self.hoverNote, card, 16, noteY, cardW - 32, HOVER_CARD_LABEL_H)
+    Theme.SetLabel(self.hoverNote, note, Theme.C.gold)
+    self.hoverNote:Show()
+  else
+    self.hoverNote:Hide()
+  end
+
+  local startX = math.floor((cardW - gridW) / 2)
+  for i = 1, n do
+    local col = (i - 1) % cols
+    local row = math.floor((i - 1) / cols)
+    local ix = startX + col * HOVER_CARD_ITEM_W
+    local iy = gridTop + row * HOVER_CARD_ROW_PITCH
+    local tx = ix + math.floor((HOVER_CARD_ITEM_W - HOVER_CARD_TILE_W) / 2)
+    self.hoverPool:Add({
+      cell = Theme.CellForType(waits[i], false, aka),
+      x = tx, y = iy, w = HOVER_CARD_TILE_W, h = HOVER_CARD_TILE_H,
+      meta = { kind = "hover_wait", waitType = waits[i], index = i },
+    })
+    local re, te = info.ron[i], info.tsumo[i]
+    local rlabel = (re and re.label) or "无役"
+    local tlabel = (te and te.label) or "无役"
+    local rl, tl = self.hoverRonLabels[i], self.hoverTsumoLabels[i]
+    hoverBox(rl, card, ix, iy + HOVER_CARD_TILE_H + 2, HOVER_CARD_ITEM_W, HOVER_CARD_LABEL_H)
+    hoverBox(tl, card, ix, iy + HOVER_CARD_TILE_H + 17, HOVER_CARD_ITEM_W, HOVER_CARD_LABEL_H)
+    rl:SetJustifyH("CENTER"); tl:SetJustifyH("CENTER")
+    Theme.SetLabel(rl, "荣和 " .. rlabel, rlabel == "无役" and Theme.C.muted or Theme.C.goldBright)
+    Theme.SetLabel(tl, "自摸 " .. tlabel, tlabel == "无役" and Theme.C.muted or Theme.C.cream)
+    rl:Show(); tl:Show()
+  end
+  for i = n + 1, HOVER_CARD_MAX_WAITS do
+    self.hoverRonLabels[i]:Hide()
+    self.hoverTsumoLabels[i]:Hide()
+  end
+  self.hoverPool:Finish()
+  card:Show()
+  self.hoverPreview = preview
 end
 
 function Table:ResetThinkClock()

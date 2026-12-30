@@ -16,6 +16,10 @@ ADDON = os.path.join(ROOT, "RiichiTable")
 DEFAULT_CLIENT = "/mnt/d/ZW/World of Warcraft/_forever_"
 RUNTIME_EXT = (".lua", ".toc", ".tga", ".ttf", ".txt", ".ogg", ".mp3")
 SKIP = {"icon.png", "logo.png"}
+# Extra files NetEase DD adds when it packages/installs a local addon (author
+# marker and listing media/docs). Keep them when deploying so a release check
+# never destroys the author/upload state in the live AddOns folder.
+PRESERVE = {"dd_author.toc", "CHANGELOG.md", "LICENSE", "NOTICE.md", "Media/icon.png", "Media/logo.png"}
 FOREVER_INTERFACE = "16001"
 
 def runtime_files(src=ADDON):
@@ -100,7 +104,7 @@ def main():
             for f in files:
                 full = os.path.join(base, f)
                 rel = os.path.relpath(full, install).replace(os.sep, "/")
-                if rel not in wanted:
+                if rel not in wanted and rel not in PRESERVE:
                     os.remove(full); removed.append(rel)
             if not os.listdir(base) and base != install:
                 os.rmdir(base)

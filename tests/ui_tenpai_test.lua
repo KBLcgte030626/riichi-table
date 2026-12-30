@@ -34,6 +34,15 @@ local function waitFrames(tableUI)
   end
   return out
 end
+local function hoverFrames(tableUI)
+  local out = {}
+  for _, item in ipairs(tableUI.hoverPool.items) do
+    local b = item.frame; local d = b.data
+    if b:IsShown() and d and d.meta and d.meta.kind == "hover_wait" then out[#out + 1] = { b = b, d = d, item = item } end
+  end
+  table.sort(out, function(a, b) return a.d.meta.index < b.d.meta.index end)
+  return out
+end
 local function handFrameForType(tableUI, typ)
   for _, item in ipairs(tableUI.pool.items) do
     local b = item.frame; local d = b.data
@@ -104,6 +113,33 @@ do
   check(hasLine(lines, "自摸番数：五索 5番、八索 5番"), "hover line shows per-wait tsumo han", table.concat(lines, " | "))
   check(hasLine(lines, "立直后各 +2 番"), "hover notes double-riichi +2 when available (first uncalled turn)", table.concat(lines, " | "))
   check(hasLine(lines, "可立直"), "riichi option still shown after info lines")
+  -- Rich hover card: the same tenpai preview uses actual wait tile faces plus
+  -- per-wait ron / tsumo han labels instead of the plain text GameTooltip.
+  check(tableUI.hoverCard:IsShown(), "rich tenpai hover card is shown")
+  check(hf.data.waitPreview == true, "hand tile data flags the rich wait preview")
+  eq(tableUI.hoverTitle:GetText(), "打出 九筒 后听牌", "hover card title names discard and tenpai")
+  eq(tableUI.hoverCount:GetText(), "可胡 2 种", "hover card reports wait type count")
+  eq(tableUI.hoverHint:GetText(), "点击打出此牌 · 可立直", "hover card keeps action hint")
+  eq(tableUI.hoverNote:GetText(), "立直后各 +2 番（另计一发、里宝牌）", "hover card keeps riichi bonus note")
+  local hw = hoverFrames(tableUI)
+  eq(#hw, 2, "two visual wait tiles in the hover card")
+  eq(hw[1] and hw[1].d.meta.waitType, 23, "first hover wait tile is 5s")
+  eq(hw[2] and hw[2].d.meta.waitType, 26, "second hover wait tile is 8s")
+  for i, w in ipairs(hw) do
+    eq(w.b:GetWidth(), 48, "hover wait tile width 48"); eq(w.b:GetHeight(), 64, "hover wait tile height 64")
+    check(w.d.tex.texPath and w.d.tex.texPath:find("tiles.tga", 1, true) ~= nil, "hover wait tile draws the real tile atlas face")
+    local rb = w.b:Resolve()
+    check(rb.left >= 0 and rb.left + w.b:GetWidth() <= 1024 and rb.top >= 0 and rb.top + w.b:GetHeight() <= 456, "hover wait tile fits inside card above dock")
+  end
+  eq(tableUI.hoverRonLabels[1]:GetText(), "荣和 4番", "first wait ron han label")
+  eq(tableUI.hoverTsumoLabels[1]:GetText(), "自摸 5番", "first wait tsumo han label")
+  eq(tableUI.hoverRonLabels[2]:GetText(), "荣和 4番", "second wait ron han label")
+  eq(tableUI.hoverTsumoLabels[2]:GetText(), "自摸 5番", "second wait tsumo han label")
+  check(not tableUI.hoverRonLabels[3]:IsShown(), "unused wait label slots stay hidden")
+  local crb = tableUI.hoverCard:Resolve()
+  check(crb.left >= 0 and crb.left + crb.w <= 1024 and crb.top >= 0 and crb.top + crb.h <= 456, "hover card stays on screen above the dock/hand")
+  eq(GameTooltip.owner, nil, "plain text GameTooltip is not shown for the rich wait preview")
+  UI:Capture("tenpai_hover")
   -- Hovering a tile whose discard does not leave tenpai says so, without wait/han lines.
   local notenId, notenType
   for _, item in ipairs(tableUI.pool.items) do
@@ -118,10 +154,14 @@ do
     local hf0 = handFrameForType(tableUI, 18); if hf0 and hf0.scripts.OnLeave then hf0.scripts.OnLeave(hf0) end
     local nf = handFrameForType(tableUI, notenType)
     nf.scripts.OnEnter(nf)
+    check(GameTooltip.owner ~= nil, "non-tenpai hover still uses the normal GameTooltip")
     local nlines = handFrameForType(tableUI, notenType).data.tipLines or {}
     check(hasLine(nlines, "打出后不听牌"), "non-tenpai discard hover says 打出后不听牌", table.concat(nlines, " | "))
     check(not hasLine(nlines, "荣和番数："), "non-tenpai discard hover omits han lines")
     local nf2 = handFrameForType(tableUI, notenType); nf2.scripts.OnLeave(nf2)
+    eq(GameTooltip.owner, nil, "normal GameTooltip hides when leaving the non-tenpai tile")
+    check(not tableUI.hoverCard:IsShown(), "hover card hides on a non-tenpai discard")
+    eq(#hoverFrames(tableUI), 0, "hover wait tiles hidden on a non-tenpai discard")
   end
   -- Riichi declaration mode hover uses the same wait+han preview.
   tableUI.riichiMode = true; App:Refresh()
@@ -130,7 +170,12 @@ do
   local rlines = handFrameForType(tableUI, 18).data.tipLines or {}
   check(hasLine(rlines, "点击立直并打出此牌"), "riichi mode hover explains declaration")
   check(hasLine(rlines, "打出后听：五索、八索") and hasLine(rlines, "荣和番数：五索 4番、八索 4番"), "riichi mode hover also shows waits and han", table.concat(rlines, " | "))
+  check(tableUI.hoverCard:IsShown(), "rich hover card is shown in riichi declaration mode")
+  eq(tableUI.hoverTitle:GetText(), "立直并打出 九筒 后听牌", "riichi hover card title reflects declaration")
+  eq(tableUI.hoverHint:GetText(), "点击立直并打出此牌", "riichi hover card hint names declaration click")
+  eq(#hoverFrames(tableUI), 2, "riichi-mode rich card still has both wait tile faces")
   local rf2 = handFrameForType(tableUI, 18); rf2.scripts.OnLeave(rf2)
+  check(not tableUI.hoverCard:IsShown(), "hover card hides after leaving riichi-mode hover")
   tableUI.riichiMode = false; App:Refresh()
 end
 
@@ -192,6 +237,13 @@ do
   check(hasLine(lines, "自摸番数：五索 6番、八索 6番"), "riichi own-turn tsumo han includes riichi + menzen tsumo, no ura", table.concat(lines, " | "))
   check(hasLine(lines, "（以上未计里宝牌）"), "riichi own-turn tooltip notes ura dora excluded", table.concat(lines, " | "))
   check(not hasLine(lines, "7番") and not hasLine(lines, "8番"), "hidden ura dora never inflates preview han")
+  check(tableUI.hoverCard:IsShown(), "rich hover card shown for an already-riichi own turn")
+  eq(tableUI.hoverTitle:GetText(), "打出 九筒 后听牌", "already-riichi hover card title")
+  eq(tableUI.hoverNote:GetText(), "（以上未计里宝牌）", "rich card notes hidden ura dora when already riichi")
+  eq(#hoverFrames(tableUI), 2, "already-riichi rich card has two wait tile faces")
+  eq(tableUI.hoverRonLabels[1]:GetText(), "荣和 5番", "already-riichi rich card ron han includes riichi only")
+  eq(tableUI.hoverTsumoLabels[1]:GetText(), "自摸 6番", "already-riichi rich card tsumo han includes riichi + tsumo")
+  UI:Capture("tenpai_hover_riichi")
   UI:Capture("tenpai_riichi_turn")
 end
 
@@ -224,6 +276,37 @@ do
   eq(tableUI.tenpaiShown, false, "non-tenpai hand hides wait panel")
   check(not tableUI.tenpaiBg:IsShown() and not tableUI.tenpaiTitle:IsShown() and not tableUI.tenpaiCount:IsShown(), "panel background/title/count hidden when not tenpai")
   eq(#waitFrames(tableUI), 0, "no wait tiles rendered when not tenpai")
+end
+
+print("== rich hover card for 13-sided kokushi waits uses two rows and real tile faces ==")
+do
+  local kokushi14 = { cid(1,1), cid(1,2), cid(9,1), cid(10,1), cid(18,1), cid(19,1), cid(27,1), cid(28,1), cid(29,1), cid(30,1), cid(31,1), cid(32,1), cid(33,1), cid(34,1) }
+  applyState({ hand = kokushi14, turnSeat = 1, drawnTile = cid(1,2), doraIndicators = {} })
+  local f = handFrameForType(tableUI, 1)
+  check(f ~= nil, "14-tile kokushi fixture has a 1m frame to hover")
+  f.scripts.OnEnter(f)
+  check(tableUI.hoverCard:IsShown(), "13-wait rich hover card shown")
+  eq(tableUI.hoverCount:GetText(), "可胡 13 种", "hover card count for 13-sided kokushi")
+  eq(tableUI.hoverTitle:GetText(), "打出 一万 后听牌", "hover card title for kokushi discard")
+  local hw = hoverFrames(tableUI)
+  eq(#hw, 13, "all 13 wait tile faces drawn in rich hover")
+  local crb = tableUI.hoverCard:Resolve()
+  local row1, row2 = 0, 0
+  for i, w in ipairs(hw) do
+    local rb = w.b:Resolve()
+    local relY = math.floor(rb.top - crb.top + 0.5)
+    if relY == 40 then row1 = row1 + 1 elseif relY == 148 then row2 = row2 + 1 end
+    check(tableUI.hoverRonLabels[i]:IsShown() and tableUI.hoverTsumoLabels[i]:IsShown(), "kokushi wait " .. i .. " has both han labels")
+    check(tableUI.hoverRonLabels[i]:GetText():find("荣和 ", 1, true) == 1 and tableUI.hoverRonLabels[i]:GetText():find("役满", 1, true) ~= nil, "kokushi ron label shows yakuman", tableUI.hoverRonLabels[i]:GetText())
+    check(tableUI.hoverTsumoLabels[i]:GetText():find("自摸 ", 1, true) == 1 and tableUI.hoverTsumoLabels[i]:GetText():find("役满", 1, true) ~= nil, "kokushi tsumo label shows yakuman", tableUI.hoverTsumoLabels[i]:GetText())
+    check(w.d.tex.texPath and w.d.tex.texPath:find("tiles.tga", 1, true) ~= nil, "kokushi wait tile draws real atlas face")
+  end
+  eq(row1, 7, "first hover row has 7 kokushi wait faces")
+  eq(row2, 6, "second hover row has 6 kokushi wait faces")
+  check(crb.left >= 0 and crb.left + crb.w <= 1024 and crb.top >= 0 and crb.top + crb.h <= 456, "13-wait hover card fits on screen")
+  UI:Capture("tenpai_hover_many")
+  local f2 = handFrameForType(tableUI, 1); f2.scripts.OnLeave(f2)
+  check(not tableUI.hoverCard:IsShown(), "rich hover card hides after leaving 13-wait hover")
 end
 
 print(string.format("UI TENPAI: %d passed, %d failed", passed, failed))
