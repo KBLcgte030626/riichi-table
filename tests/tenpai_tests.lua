@@ -127,6 +127,47 @@ do
   eq(nInfo.waits[1], 14, "the wait is 5p")
   eq(nInfo.ron[1].label, "无役", "closed kanchan without other yaku has no ron yaku")
   eq(nInfo.tsumo[1].label, "1番", "closed tsumo gives menzen tsumo 1 han")
+  eq(nInfo.noYakuOnly, false, "closed kanchan still counts as a real wait because tsumo has yaku")
+  eq(nInfo.omittedNoYaku, 0, "closed kanchan omits no winning waits")
+
+  -- Formal keishiki tenpai whose every wait is 无役 for both ron and tsumo must
+  -- not be reported as a winnable wait: the panel/hover must not call it 听牌.
+  -- Open chi 123m / 789p / 123s + West pair + 67m, drawn 9s; discarding 9s
+  -- leaves 5m/8m waits, but every wait is yaku-less with these open melds.
+  local gny = newGame()
+  local sny = gny.state
+  sny.hands[1] = { cid(6,1), cid(7,1), cid(30,1), cid(30,2), cid(27,1) }
+  sny.melds[1] = {
+    { kind = "chi", tiles = { cid(1,2), cid(2,3), cid(3,4) }, start = 1 },
+    { kind = "chi", tiles = { cid(16,2), cid(17,3), cid(18,4) }, start = 7 },
+    { kind = "chi", tiles = { cid(19,2), cid(20,3), cid(21,4) }, start = 1 },
+  }
+  sny.drawnTile = cid(27,1); sny.anyCall = true
+  local noYakuInfo = gny:getDiscardWaitInfo(1, cid(27,1))
+  check(noYakuInfo ~= nil, "no-yaku discard still returns an info table for UI messaging")
+  eq(#noYakuInfo.waits, 0, "all no-yaku waits are omitted from reported winning waits")
+  eq(noYakuInfo.omittedNoYaku, 2, "both formal waits were yaku-less and omitted")
+  eq(noYakuInfo.noYakuOnly, true, "no-yaku-only hand is flagged so UI does not say 听牌")
+  eq(#gny:getTenpaiInfo(1).waits, 0, "own-turn tenpai info omits all no-yaku waits")
+  eq(gny:getTenpaiInfo(1).noYakuOnly, true, "own-turn tenpai info carries the no-yaku flag")
+
+  -- Mixed waits: open 456p / 567s / 345s + 8p pair + 23m; 1m leaves no yaku
+  -- (terminal breaks tanyao), while 4m gives open tanyao. Only 4m is a real win.
+  local gmx = newGame()
+  local smx = gmx.state
+  smx.hands[1] = { cid(2,1), cid(3,1), cid(17,1), cid(17,2), cid(27,1) }
+  smx.melds[1] = {
+    { kind = "chi", tiles = { cid(13,1), cid(14,2), cid(15,1) }, start = 4 },
+    { kind = "chi", tiles = { cid(22,2), cid(23,3), cid(24,1) }, start = 5 },
+    { kind = "chi", tiles = { cid(21,1), cid(22,3), cid(23,2) }, start = 3 },
+  }
+  smx.drawnTile = cid(27,1); smx.anyCall = true
+  local mixedInfo = gmx:getDiscardWaitInfo(1, cid(27,1))
+  eq(#mixedInfo.waits, 1, "mixed hand keeps only the winnable wait")
+  eq(mixedInfo.waits[1], 4, "the kept wait is 4m (tanyao), 1m is dropped")
+  eq(mixedInfo.omittedNoYaku, 1, "mixed hand counts the dropped no-yaku wait")
+  eq(mixedInfo.noYakuOnly, false, "mixed hand is not flagged no-yaku-only")
+  check(mixedInfo.ron[1].label ~= "无役" and mixedInfo.tsumo[1].label ~= "无役", "kept mixed wait reports its real yaku", mixedInfo.ron[1].label .. "/" .. mixedInfo.tsumo[1].label)
 
   -- Thirteen-sided kokushi: all 13 terminals/honours are waits (two-row panel).
   local gk = newGame()

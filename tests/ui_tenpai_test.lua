@@ -76,13 +76,14 @@ local function applyState(t)
   st.hands = { Util.arrayCopy(t.hand), Util.arrayCopy(t.opponents or junkHand()), Util.arrayCopy(t.opponents or junkHand()), Util.arrayCopy(t.opponents or junkHand()) }
   if t.opponents then for s = 2, 4 do st.hands[s] = Util.arrayCopy(t.opponents) end end
   st.melds = { {}, {}, {}, {} }; st.discards = { {}, {}, {}, {} }
+  if t.melds then for s = 1, 4 do st.melds[s] = t.melds[s] or {} end end
   if t.discards then for s = 1, 4 do st.discards[s] = Util.copy(t.discards[s] or {}) end end
   st.liveWall = dummyWall(t.wallCount or 30, 31); st.deadWall = t.deadWall or makeDead()
   st.doraIndicators = t.doraIndicators or { cid(4,1) }; st.totalKans = 0; st.rinshanUsed = 0
   st.ippatsu = t.ippatsu or { false, false, false, false }
   st.riichi = t.riichi or { 0, 0, 0, 0 }; st.riichiNew = { false, false, false, false }; st.riichiWaits = t.riichiWaits or { nil, nil, nil, nil }
   st.tempFuriten = { false, false, false, false }; st.permFuriten = { false, false, false, false }
-  st.hasDiscarded = t.hasDiscarded or { false, false, false, false }; st.anyCall = false; st.pending = nil
+  st.hasDiscarded = t.hasDiscarded or { false, false, false, false }; st.anyCall = t.anyCall or false; st.pending = nil
   st.handResult = nil; st.gameResult = nil; st.claimSerial = 0; st.handSerial = stateSerial
   ses.game = g; ses.gameId = "GTENPAI" .. tostring(stateSerial); ses.seq = 1; ses.mySeat = 1
   ses.autoSeats = { [2] = true, [3] = true, [4] = true }
@@ -177,6 +178,77 @@ do
   local rf2 = handFrameForType(tableUI, 18); rf2.scripts.OnLeave(rf2)
   check(not tableUI.hoverCard:IsShown(), "hover card hides after leaving riichi-mode hover")
   tableUI.riichiMode = false; App:Refresh()
+end
+
+print("== formal no-yaku waits are not shown as 听牌 or a rich win preview ==")
+do
+  -- Open chi 123m / 789p / 123s + West pair + 67m, drawn 9s. Discarding 9s
+  -- leaves formal 5m / 8m waits but every wait is 无役 for both ron and tsumo.
+  local noYakuMelds = {
+    { kind = "chi", tiles = { cid(1,2), cid(2,3), cid(3,4) }, start = 1 },
+    { kind = "chi", tiles = { cid(16,2), cid(17,3), cid(18,4) }, start = 7 },
+    { kind = "chi", tiles = { cid(19,2), cid(20,3), cid(21,4) }, start = 1 },
+  }
+  local g = applyState({ hand = { cid(6,1), cid(7,1), cid(30,1), cid(30,2), cid(27,1) }, melds = { noYakuMelds }, turnSeat = 1, drawnTile = cid(27,1), anyCall = true })
+  check(not tableUI.tenpaiShown, "no-yaku formal tenpai does not set tenpaiShown")
+  eq(#waitFrames(tableUI), 0, "no-yaku waits draw no tiles in the lower-right tenpai panel")
+  local rawInfo = g:getTenpaiInfo(1)
+  eq(#rawInfo.waits, 0, "own-turn wait info drops all no-yaku waits")
+  eq(rawInfo.omittedNoYaku, 2, "both formal no-yaku waits are counted as omitted")
+  eq(rawInfo.noYakuOnly, true, "own-turn wait info flags the no-yaku-only shape")
+  local hf = handFrameForType(tableUI, 27)
+  check(hf ~= nil, "open no-yaku fixture has the drawn 9s hand tile")
+  hf.scripts.OnEnter(hf)
+  local hf2 = handFrameForType(tableUI, 27)
+  check(not tableUI.hoverCard:IsShown(), "no-yaku discard does not show the rich tenpai hover card")
+  check(hf2.data.waitPreview == nil, "no-yaku hand tile carries no wait preview flag")
+  local lines = hf2.data.tipLines or {}
+  check(hasLine(lines, "打出后无役，不能和牌"), "no-yaku discard explains it is yaku-less, not 不听牌", table.concat(lines, " | "))
+  check(not hasLine(lines, "打出后听") and not hasLine(lines, "荣和番数") and not hasLine(lines, "自摸番数"), "no-yaku hover omits all 听牌 / winning-wait text", table.concat(lines, " | "))
+  check(GameTooltip.owner ~= nil, "normal GameTooltip carries the no-yaku explanation")
+  hf2.scripts.OnLeave(hf2)
+
+  -- Same open no-yaku shape after the discard (other player's turn) still must
+  -- not show the lower-right 听牌 panel or wait tile faces.
+  applyState({ hand = { cid(6,1), cid(7,1), cid(30,1), cid(30,2) }, melds = { noYakuMelds }, turnSeat = 2, drawnTile = nil, anyCall = true })
+  check(not tableUI.tenpaiShown, "open no-yaku shape hides 听牌 after discard too")
+  eq(#waitFrames(tableUI), 0, "open no-yaku shape renders no wait tile faces")
+  check(not tableUI.tenpaiBg:IsShown() and not tableUI.tenpaiTitle:IsShown() and not tableUI.tenpaiCount:IsShown(), "no-yaku shape hides panel background, title and count")
+end
+
+print("== mixed waits keep only genuinely winnable tiles in panel and hover ==")
+do
+  -- Open 456p / 567s / 345s + 8p pair + 23m, drawn 9s: 1m wait has no yaku
+  -- (terminal breaks tanyao); 4m wait gives open tanyao and must stay visible.
+  local mixedMelds = {
+    { kind = "chi", tiles = { cid(13,1), cid(14,2), cid(15,1) }, start = 4 },
+    { kind = "chi", tiles = { cid(22,2), cid(23,3), cid(24,1) }, start = 5 },
+    { kind = "chi", tiles = { cid(21,1), cid(22,3), cid(23,2) }, start = 3 },
+  }
+  local g = applyState({ hand = { cid(2,1), cid(3,1), cid(17,1), cid(17,2), cid(27,1) }, melds = { mixedMelds }, turnSeat = 1, drawnTile = cid(27,1), anyCall = true })
+  local info = g:getTenpaiInfo(1)
+  eq(#info.waits, 1, "mixed hand filters out the no-yaku 1m wait")
+  eq(info.waits[1], 4, "mixed hand keeps the 4m tanyao wait")
+  eq(info.omittedNoYaku, 1, "mixed hand records one omitted no-yaku wait")
+  eq(info.noYakuOnly, false, "mixed hand is a real winning wait")
+  eq(tableUI.tenpaiShown, true, "mixed hand with at least one real wait still shows 听牌 panel")
+  local wf = waitFrames(tableUI)
+  eq(#wf, 1, "mixed-hand panel draws only the winnable wait tile")
+  eq(wf[1] and wf[1].d.meta.tileType, 4, "mixed-hand panel tile is 4m, not no-yaku 1m")
+  local hf = handFrameForType(tableUI, 27)
+  check(hf ~= nil, "mixed-hand fixture has the drawn 9s to hover")
+  hf.scripts.OnEnter(hf)
+  local hf2 = handFrameForType(tableUI, 27)
+  check(tableUI.hoverCard:IsShown(), "mixed-hand rich hover card shown for the real wait")
+  eq(tableUI.hoverCount:GetText(), "可胡 1 种", "mixed-hand hover count only counts the winning wait")
+  local hw = hoverFrames(tableUI)
+  eq(#hw, 1, "mixed-hand hover card draws only the winning wait face")
+  eq(hw[1] and hw[1].d.meta.waitType, 4, "mixed-hand hover face is 4m")
+  eq(tableUI.hoverRonLabels[1]:GetText(), "荣和 1番", "mixed-hand 4m ron label is open tanyao 1 han")
+  eq(tableUI.hoverTsumoLabels[1]:GetText(), "自摸 1番", "mixed-hand 4m tsumo label is open tanyao 1 han")
+  check(not tableUI.hoverRonLabels[2]:IsShown(), "no second wait label is shown for the filtered no-yaku wait")
+  UI:Capture("tenpai_hover_mixed")
+  hf2.scripts.OnLeave(hf2)
 end
 
 print("== after discard: lower-right tenpai panel in the blank-felt slot ==")

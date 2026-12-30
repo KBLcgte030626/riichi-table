@@ -872,7 +872,12 @@ function Table:Refresh()
         lines[#lines + 1] = "点击打出"
         -- Show winning tiles and ron/tsumo han when this discard reaches tenpai.
         if myDiscardTurn then
-          if not appendWaitHints(waitInfo) then lines[#lines + 1] = "打出后不听牌" end
+          if not appendWaitHints(waitInfo) then
+            -- Formal keishiki tenpai with no yaku on any wait cannot actually win:
+            -- never label it 听牌; explain that the discard is yaku-less instead.
+            if waitInfo and waitInfo.noYakuOnly then lines[#lines + 1] = "打出后无役，不能和牌"
+            else lines[#lines + 1] = "打出后不听牌" end
+          end
         end
       else
         lines[#lines + 1] = st.riichi[mySeat] > 0 and "立直中：仅能摸切刚摸到的牌" or "当前不能打出此牌"

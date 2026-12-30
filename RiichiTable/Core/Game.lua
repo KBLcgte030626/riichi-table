@@ -233,7 +233,7 @@ end
 -- situational yaku (haitei/houtei/rinshan/chankan/tenhou/chiihou) are not
 -- assumed because the preview is shown before the tile is discarded or won.
 local function waitScoreEntry(score, tileType)
-  local entry = { tileType = tileType, han = 0, yakuman = 0, limit = nil, label = "无役" }
+  local entry = { tileType = tileType, han = 0, yakuman = 0, limit = nil, label = "无役", canWin = false }
   if score then
     entry.han = score.han or 0
     entry.yakuman = score.yakuman or 0
@@ -242,6 +242,7 @@ local function waitScoreEntry(score, tileType)
     entry.yaku = score.yaku
     if entry.yakuman > 0 then entry.label = score.limit or "役满"
     else entry.label = tostring(entry.han) .. "番" end
+    entry.canWin = entry.yakuman > 0 or entry.han > 0
   end
   return entry
 end
@@ -249,9 +250,14 @@ end
 -- handAfter is the concealed hand after the prospective discard (the waiting
 -- hand, without the winning tile). Each wait is scored once as ron and once as
 -- tsumo using the same tile shape so the tooltip can show both han counts.
+-- A wait that is 无役 for both ron and tsumo is a formal (keishiki) tenpai shape
+-- only: it cannot actually win, so UI callers must not label it 听牌 or 可胡.
+-- Filter such waits out and record how many were omitted; mixed hands keep only
+-- their real winning waits. A wait that can win by tsumo only (e.g. closed
+-- kanchan with menzen tsumo) is retained and still shows 荣和 无役 / 自摸 1番.
 function Game:getWaitSummaries(seat, handAfter, waits)
   local st = self.state
-  local out = { waits = {}, ron = {}, tsumo = {} }
+  local out = { waits = {}, ron = {}, tsumo = {}, omittedNoYaku = 0, noYakuOnly = false }
   if not st or not handAfter or not waits then return out end
   local riichi = st.riichi[seat] or 0
   local ippatsu = riichi > 0 and st.ippatsu and st.ippatsu[seat] and true or false
@@ -277,10 +283,17 @@ function Game:getWaitSummaries(seat, handAfter, waits)
   end
   for i = 1, #waits do
     local w = waits[i]
-    out.waits[#out.waits + 1] = w
-    out.ron[#out.ron + 1] = waitScoreEntry(scoreOne(w, false), w)
-    out.tsumo[#out.tsumo + 1] = waitScoreEntry(scoreOne(w, true), w)
+    local re = waitScoreEntry(scoreOne(w, false), w)
+    local te = waitScoreEntry(scoreOne(w, true), w)
+    if re.canWin or te.canWin then
+      out.waits[#out.waits + 1] = w
+      out.ron[#out.ron + 1] = re
+      out.tsumo[#out.tsumo + 1] = te
+    else
+      out.omittedNoYaku = out.omittedNoYaku + 1
+    end
   end
+  out.noYakuOnly = (#out.waits == 0 and out.omittedNoYaku > 0)
   return out
 end
 
@@ -296,7 +309,7 @@ function Game:getDiscardWaitInfo(seat, discardId)
   end
   if not removed then return nil end
   local waits = Hand.getWaits(Hand.idsToCounts(after), #(st.melds[seat] or {}))
-  if #waits == 0 then return { waits = {}, ron = {}, tsumo = {} } end
+  if #waits == 0 then return { waits = {}, ron = {}, tsumo = {}, omittedNoYaku = 0, noYakuOnly = false } end
   return self:getWaitSummaries(seat, after, waits)
 end
 
@@ -316,7 +329,7 @@ function Game:getTenpaiInfo(seat)
     end
   end
   local waits = Hand.getWaits(Hand.idsToCounts(handAfter), #(st.melds[seat] or {}))
-  if #waits == 0 then return { waits = {}, ron = {}, tsumo = {} } end
+  if #waits == 0 then return { waits = {}, ron = {}, tsumo = {}, omittedNoYaku = 0, noYakuOnly = false } end
   return self:getWaitSummaries(seat, handAfter, waits)
 end
 
