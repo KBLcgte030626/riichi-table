@@ -1,5 +1,9 @@
 # Riichi Table — Changelog
 
+## 1.1.11 (2026-12-31)
+
+- **Fresh version number for the final 1.1.10 build (DD stale-cache fix, no code changes):** the addon code is identical to the final 1.1.10 build `fe0bc1c` — it includes the visual tenpai hover card, yaku-less formal-wait filtering and the redesigned opponent hands/melds. DD had continued to serve an earlier 1.1.10 artifact (the no-yaku-filter build `bb559fc`, before the opponent layout) for players installing 1.1.10, so 1.1.11 bumps `NS.VERSION` and `## Version:` only to make the update unambiguous on every platform. Tests remain 20 suites / 10,062 assertions passed; no gameplay or layout logic changed in this commit.
+
 ## 1.1.10 (2026-12-30)
 
 - **Tenpai hand-hover preview is now a visual tile card:** while it is your discard turn, hovering a hand tile whose discard leaves tenpai no longer shows the plain-text GameTooltip. A centered dark-green/gold-bordered, mouse-transparent hover card above the dock and hand lists every wait as an actual 48×64 tile face, with that wait's **荣和 X番** and **自摸 X番** labels directly underneath (same live hand / visible dora / red-five / riichi / ippatsu / open-closed yaku scoring as 1.1.6; 无役 and 役满 / N倍役满 labels included; face-down ura never counted). 1–7 waits use one row; 8–13 waits use two rows (7+6 for kokushi 13-sided) and all stay inside the 1024×704 view. The header names the discard/action (`打出 九筒 后听牌` / `立直并打出 九筒 后听牌`) and shows `可胡 N 种`; the card keeps the action hint and the riichi bonus or hidden-ura notes. Non-tenpai / unavailable-riichi discards, wait-panel tiles and all other tiles keep the normal GameTooltip; the grey/yellow river-meld hover highlight is unchanged. Implemented via `Table:DrawHoverPreview`, `Table.hoverCard` / `hoverPool` / `hoverRonLabels` / `hoverTsumoLabels`, and a `waitPreview` flag on TilePool data so `Widgets` suppresses GameTooltip only for the rich card.
