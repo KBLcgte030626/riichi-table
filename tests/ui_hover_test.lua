@@ -263,18 +263,18 @@ do
   -- the inner column, and center-first horizontal rows for top / bottom.
   local sideL, sideR, topR, bottomR = {}, {}, {}, {}
   for _, r in ipairs(base) do if r.kind == "river" then
-    if r.x < 400 then sideL[#sideL + 1] = r elseif r.x > 650 then sideR[#sideR + 1] = r
+    if r.x < 413 then sideL[#sideL + 1] = r elseif r.x >= 611 then sideR[#sideR + 1] = r
     elseif r.y < 300 then topR[#topR + 1] = r else bottomR[#bottomR + 1] = r end
   end end
   eq(#sideL, 6, "six-discard left river has one sideways column"); eq(#sideR, 6, "six-discard right river has one sideways column")
   for _, r in ipairs(sideL) do
-    check(r.w == 37 and r.h == 28 and r.x == 305 and r.texPath:find("tiles_river.tga", 1, true) ~= nil, "six-discard left river is a single column of clockwise landscape tiles", tostring(r.x) .. "," .. tostring(r.w) .. "x" .. tostring(r.h))
+    check(r.w == 37 and r.h == 28 and r.x == 350 and r.texPath:find("tiles_river.tga", 1, true) ~= nil, "six-discard left river is a single column of clockwise landscape tiles", tostring(r.x) .. "," .. tostring(r.w) .. "x" .. tostring(r.h))
   end
   for _, r in ipairs(sideR) do
-    check(r.w == 37 and r.h == 28 and r.x == 682 and r.texPath:find("tiles_river.tga", 1, true) ~= nil, "six-discard right river is a single column of counter-clockwise landscape tiles", tostring(r.x) .. "," .. tostring(r.w) .. "x" .. tostring(r.h))
+    check(r.w == 37 and r.h == 28 and r.x == 638 and r.texPath:find("tiles_river.tga", 1, true) ~= nil, "six-discard right river is a single column of counter-clockwise landscape tiles", tostring(r.x) .. "," .. tostring(r.w) .. "x" .. tostring(r.h))
   end
-  for _, r in ipairs(topR) do check(r.y == 230, "six-discard top river sits on the center-side row y230", r.y) end
-  for _, r in ipairs(bottomR) do check(r.y == 440, "six-discard bottom river sits on the center-side row y440", r.y) end
+  for _, r in ipairs(topR) do check(r.y == 201 and r.w == 22 and r.h == 30, "six-discard top river sits on the compact center-side row y201", r.y) end
+  for _, r in ipairs(bottomR) do check(r.y == 476 and r.w == 22 and r.h == 30, "six-discard bottom river sits on the compact center-side row y476", r.y) end
 
   -- Hover own 1-man through the actual TilePool mouse-enter script.
   local onem = handFrame(1)

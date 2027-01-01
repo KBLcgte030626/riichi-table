@@ -124,28 +124,31 @@ do
 
   local left, right, top, bottom = {}, {}, {}, {}
   for _, r in ipairs(river) do
-    if r.x < 400 then left[#left + 1] = r
-    elseif r.x > 650 then right[#right + 1] = r
+    if r.x < 413 then left[#left + 1] = r
+    elseif r.x >= 611 then right[#right + 1] = r
     elseif r.y < 300 then top[#top + 1] = r
     else bottom[#bottom + 1] = r end
   end
   eq(#left, 11, "left neighbour river has 11 tiles"); eq(#right, 11, "right neighbour river has 11 tiles")
-  eq(#top, 11, "top river remains a horizontal 7-per-row layout"); eq(#bottom, 11, "bottom river remains a horizontal 7-per-row layout")
+  eq(#top, 11, "top river uses the compact 8-per-row horizontal layout"); eq(#bottom, 11, "bottom river uses the compact 8-per-row horizontal layout")
   local function countAtY(list, y)
     local n = 0
     for _, r in ipairs(list) do if r.y == y then n = n + 1 end end
     return n
   end
-  -- Horizontal rivers start against the table centre and grow outward: top's
-  -- first row is y230 (seven), second y190 (four); bottom's first row is y440
-  -- (seven), second y480 (four). Each row reads left-to-right for its owner:
+  -- Compact Soul-style horizontal rivers sit between the top/bottom dora and
+  -- riichi-stick slots: 8 tiles per row, 3 rows max, 22x30 upright tiles.
+  -- Top's center-side row is y201 (above riichi slot y232); bottom's is y476
+  -- (below riichi slot y459..472). Each row reads left-to-right for its owner:
   -- top is mirrored horizontally on screen, bottom uses normal screen order.
-  eq(countAtY(top, 230), 7, "top river fills the center-side row y230 first with seven tiles")
-  eq(countAtY(top, 190), 4, "top river second row y190 extends outward toward the top player")
-  eq(countAtY(bottom, 440), 7, "bottom river fills the center-side row y440 first with seven tiles")
-  eq(countAtY(bottom, 480), 4, "bottom river second row y480 extends outward toward the bottom player")
-  eq(countAtY(top, 142), 0, "top river no longer starts in the old outer row y142")
-  eq(countAtY(bottom, 520), 0, "bottom river no longer starts in the old outer row y520")
+  eq(countAtY(top, 201), 8, "top river fills its center-side row y201 first with eight tiles")
+  eq(countAtY(top, 170), 3, "top river second row y170 extends outward toward the top player")
+  eq(countAtY(bottom, 476), 8, "bottom river fills its center-side row y476 first with eight tiles")
+  eq(countAtY(bottom, 507), 3, "bottom river second row y507 extends outward toward the bottom player")
+  eq(countAtY(top, 139), 0, "top river keeps its third row y139 clear for this 11-discard fixture")
+  eq(countAtY(bottom, 538), 0, "bottom river keeps its third row y538 clear for this 11-discard fixture")
+  eq(countAtY(top, 232), 0, "top river leaves the riichi-stick slot row y232 clear")
+  eq(countAtY(bottom, 476) + countAtY(bottom, 507) + countAtY(bottom, 538), 11, "bottom river uses at most three compact rows")
 
   -- Side rivers use the derived landscape tiles_river.tga atlas rotated 90 degrees:
   -- left neighbour = clockwise bank (u < 0.5), right neighbour = counter-clockwise
@@ -161,11 +164,11 @@ do
     check(r.coords ~= nil and r.coords[1] >= 0.5 and r.coords[2] <= 0.97, "right neighbour tile comes from the counter-clockwise bank", r.coords and tostring(r.coords[1]) .. ".." .. tostring(r.coords[2]))
   end
   for _, r in ipairs(top) do
-    check(r.w == 28 and r.h == 37, "top river tile remains 28x37 upright", tostring(r.w) .. "x" .. tostring(r.h))
+    check(r.w == 22 and r.h == 30, "top river tile is a compact 22x30 upright tile", tostring(r.w) .. "x" .. tostring(r.h))
     check(r.texPath:find("tiles.tga", 1, true) ~= nil and r.texPath:find("tiles_river.tga", 1, true) == nil, "top river uses the original upright atlas", r.texPath)
   end
   for _, r in ipairs(bottom) do
-    check(r.w == 28 and r.h == 37, "bottom river tile remains 28x37 upright", tostring(r.w) .. "x" .. tostring(r.h))
+    check(r.w == 22 and r.h == 30, "bottom river tile is a compact 22x30 upright tile", tostring(r.w) .. "x" .. tostring(r.h))
     check(r.texPath:find("tiles.tga", 1, true) ~= nil and r.texPath:find("tiles_river.tga", 1, true) == nil, "bottom river uses the original upright atlas", r.texPath)
   end
 
@@ -180,11 +183,11 @@ do
   end
   -- Left neighbour (上家): inner column first, top-down on screen (= their own
   -- left-to-right), then outer column top-down; partial outer column top-aligned.
-  local lInner, lOuter = byX(left, 305, true), byX(left, 265, true)
+  local lInner, lOuter = byX(left, 350, true), byX(left, 310, true)
   eq(#lInner, 6, "left river inner column holds the first six sideways tiles"); eq(#lOuter, 5, "left river outer column holds the next five tiles")
   -- Right neighbour (下家): inner column first, bottom-up on screen (= their own
   -- left-to-right), then outer column bottom-up; partial outer column bottom-aligned.
-  local rInner, rOuter = byX(right, 682, false), byX(right, 722, false)
+  local rInner, rOuter = byX(right, 638, false), byX(right, 678, false)
   eq(#rInner, 6, "right river inner column holds the first six sideways tiles"); eq(#rOuter, 5, "right river outer column holds the next five tiles")
 
   -- Landscape rows y = 260 + r*31. Left: first six go top→bottom (260..415),
@@ -217,16 +220,16 @@ do
     end
     return false
   end
-  check(markedAt(left, 305, 260), "left river discard 1 sits at top of inner column (owner's visual left)")
-  check(markedAt(left, 265, 260), "left river discard 7 starts top-aligned outer column at top (owner's visual left)")
-  check(not markedAt(left, 305, 415) and not markedAt(left, 265, 415), "left river marks are no longer at the bottom row")
-  check(markedAt(right, 682, 260), "right river discard 6 sits at top of full inner column")
-  check(markedAt(right, 722, 291), "right river discard 11 sits at top of the bottom-aligned outer column, one row below the block top")
-  check(markedAt(bottom, 405, 440), "bottom owner's discard 1 starts at screen left of first row")
-  check(markedAt(bottom, 405, 480), "bottom owner's discard 8 starts at screen left of second row")
-  check(markedAt(top, 579, 230), "top owner's discard 1 starts at screen right (their visual left) of first row")
-  check(markedAt(top, 579, 190), "top owner's discard 8 starts at screen right (their visual left) of second row")
-  check(not markedAt(top, 405, 230) and not markedAt(top, 405, 190), "top river discards no longer start at screen left")
+  check(markedAt(left, 350, 260), "left river discard 1 sits at top of inner column (owner's visual left)")
+  check(markedAt(left, 310, 260), "left river discard 7 starts top-aligned outer column at top (owner's visual left)")
+  check(not markedAt(left, 350, 415) and not markedAt(left, 310, 384), "left river marks are no longer at the bottom row")
+  check(markedAt(right, 638, 260), "right river discard 6 sits at top of full inner column")
+  check(markedAt(right, 678, 291), "right river discard 11 sits at top of the bottom-aligned outer column, one row below the block top")
+  check(markedAt(bottom, 421, 476), "bottom owner's discard 1 starts at screen left of first row")
+  check(markedAt(bottom, 582, 476), "bottom owner's discard 8 is the eighth tile of the first 8-wide row")
+  check(markedAt(top, 582, 201), "top owner's discard 1 starts at screen right (their visual left) of first row")
+  check(markedAt(top, 421, 201), "top owner's discard 8 is the eighth tile of the first 8-wide row at screen left")
+  check(not markedAt(top, 421, 170) and not markedAt(top, 582, 170), "top second row does not start at the first-row edges")
   -- Re-drawing the same state must not duplicate or shift side-river tiles.
   App:Refresh()
   local again = 0
@@ -235,6 +238,127 @@ do
     if b:IsShown() and d and d.tipLines and (d.tipLines[1] == "牌河弃牌" or d.tipLines[1] == "立直宣言牌") then again = again + 1 end
   end
   eq(again, 44, "river redraw keeps exactly 44 visible river tiles")
+end
+
+print("== Soul-style table chrome: top-left dora, central winds/scores, riichi sticks on table ==")
+do
+  local g = Game.new(990103, ses.room.members, rules)
+  local own14 = fillerHand(); own14[#own14 + 1] = cid(34, 1)
+  local f = fillerHand()
+  setupState(g, {
+    phase = "discard", turnSeat = 1, drawnTile = nil,
+    hands = { own14, Util.arrayCopy(f), Util.arrayCopy(f), Util.arrayCopy(f) },
+    discards = { {}, {}, {}, {} }, doraIndicators = { cid(4, 1), cid(13, 1), cid(22, 1) },
+    scores = { 25000, 35000, 15000, 5000 }, liveWall = dummyWall(20, 31),
+  })
+  g.state.roundWind = 1; g.state.handNumber = 3; g.state.dealerSeat = 2
+  g.state.honba = 1; g.state.riichiSticks = 4
+  g.state.riichi = { 1, 2, 0, 1 }
+  g.state.handSerial = 3
+  ses.game = g; ses.gameId = "GSOULTABLE"; ses.seq = 1; ses.mySeat = 1
+  ses.autoSeats = { [2] = true, [3] = true, [4] = true }
+  tableUI:ResetThinkClock(); tableUI.hoverType = nil
+  App:Refresh()
+
+  -- Centre console: round / wall / counters and all four seat winds+scores.
+  eq(tableUI.roundLabel:GetText(), "南3局", "centre console shows the round and hand number")
+  eq(tableUI.wallLabel:GetText(), "余牌 20", "centre console shows the remaining wall")
+  eq(tableUI.centerMeta:GetText(), "本场 1 · 供托 4", "centre console shows honba and riichi-stick pot")
+  eq(tableUI.honbaLabel:GetText(), "×1", "top-left dora panel shows the honba count")
+  eq(tableUI.sticksLabel:GetText(), "×4", "top-left dora panel shows the riichi-stick count")
+  -- Relative to bottom seat1: right=seat2 (dealer), top=seat3, left=seat4.
+  eq(tableUI.centerWind.bottom:GetText(), "北", "bottom centre wind is North for seat1 vs dealer seat2")
+  eq(tableUI.centerWind.right:GetText(), "东", "right centre wind is East for the dealer")
+  eq(tableUI.centerWind.top:GetText(), "南", "top centre wind is South")
+  eq(tableUI.centerWind.left:GetText(), "西", "left centre wind is West")
+  eq(tableUI.centerScore.bottom:GetText(), "25000", "bottom centre score")
+  eq(tableUI.centerScore.right:GetText(), "3\n5\n0\n0\n0", "right centre score is vertical digits")
+  eq(tableUI.centerScore.top:GetText(), "15000", "top centre score")
+  eq(tableUI.centerScore.left:GetText(), "5\n0\n0\n0", "left centre score is vertical digits")
+  check(tableUI.centerScore.right:GetText():find("\n", 1, true) ~= nil, "right centre score contains line breaks")
+  for _, pos in ipairs({"top", "left", "right", "bottom"}) do
+    check(not tableUI.pos[pos].wind:IsShown() and not tableUI.pos[pos].score:IsShown(), "old " .. pos .. " panel wind/score are replaced by the centre console")
+  end
+
+  -- Top-left dora panel: 3 actual indicators + 2 orange unflipped slots.
+  local realDora, backDora, sticks = {}, {}, {}
+  for _, item in ipairs(tableUI.pool.items) do
+    local b = item.frame; local d = b.data
+    if b:IsShown() and d then
+      local rb = b:Resolve()
+      local rec = {
+        x = math.floor(rb.left + 0.5), y = math.floor(rb.top + 0.5), w = math.floor(b:GetWidth() + 0.5), h = math.floor(b:GetHeight() + 0.5),
+        texPath = d.tex and d.tex.texPath or "", title = d.tipTitle, meta = d.meta,
+      }
+      if d.tipTitle and d.tipTitle:find("^宝牌指示牌 · ") then realDora[#realDora + 1] = rec
+      elseif d.tipTitle == "宝牌指示牌（未翻开）" then backDora[#backDora + 1] = rec
+      elseif d.meta and d.meta.kind == "riichi_stick" then sticks[#sticks + 1] = rec end
+    end
+  end
+  table.sort(realDora, function(a, b) return a.x < b.x end)
+  table.sort(backDora, function(a, b) return a.x < b.x end)
+  eq(#realDora, 3, "three visible dora indicators are drawn")
+  eq(#backDora, 2, "the two unused kan-dora slots show orange backs")
+  local expectedDoraX = { 26, 70, 114, 158, 202 }
+  for i, r in ipairs(realDora) do
+    eq(r.x, expectedDoraX[i], "visible dora indicator " .. i .. " sits in the top-left panel")
+    eq(r.y, 72, "visible dora indicator " .. i .. " is at y72")
+    check(r.w == 40 and r.h == 54, "visible dora indicator " .. i .. " is a 40x54 tile", tostring(r.w) .. "x" .. tostring(r.h))
+    check(r.texPath:find("tiles.tga", 1, true) ~= nil, "visible dora indicator uses the tile atlas")
+    check(r.x >= 14 and r.x + r.w <= 264 and r.y >= 64 and r.y + r.h <= 164, "visible dora indicator stays inside the top-left panel")
+  end
+  for i, r in ipairs(backDora) do
+    eq(r.x, expectedDoraX[3 + i], "orange kan-dora slot " .. i .. " follows the visible indicators")
+    eq(r.y, 72, "orange kan-dora slot " .. i .. " is aligned at y72")
+    check(r.w == 40 and r.h == 54 and r.texPath:find("dora_slot.tga", 1, true) ~= nil, "unused dora slot uses the orange tile-back art")
+  end
+
+  -- Riichi sticks: active seat1 (bottom), seat2 (right), seat4 (left), plus one
+  -- carried extra in the bottom slot; no top stick because seat3 is not riichi.
+  eq(#sticks, 4, "four 1000-point riichi sticks are rendered on the table")
+  eq(tableUI.riichiStickCount, 4, "visible stick count matches the game's riichi-stick total")
+  local byPos, extras = {}, 0
+  for _, s in ipairs(sticks) do
+    byPos[s.meta.pos] = byPos[s.meta.pos] or {}
+    table.insert(byPos[s.meta.pos], s)
+    if s.meta.extra then extras = extras + 1 end
+    eq(s.title, "立直棒 · 1000 点", "stick tooltip title")
+  end
+  eq(#(byPos.bottom or {}), 2, "bottom slot shows seat1's stick plus the carried extra")
+  eq(#(byPos.right or {}), 1, "right slot shows seat2's riichi stick")
+  eq(#(byPos.left or {}), 1, "left slot shows seat4's riichi stick")
+  eq(#(byPos.top or {}), 0, "top slot has no stick because seat3 is not riichi")
+  eq(extras, 1, "one carried extra stick is stacked in the bottom slot")
+  check(tableUI.riichiGlow.bottom:IsShown() and tableUI.riichiGlow.right:IsShown() and tableUI.riichiGlow.left:IsShown(), "gold backlight shows under active riichi slots and carried bottom pile")
+  check(not tableUI.riichiGlow.top:IsShown(), "no gold backlight in an inactive riichi slot")
+  for _, s in ipairs(byPos.right or {}) do
+    eq(s.x, 619, "right riichi stick is centred in its vertical slot")
+    check(s.w == 12 and s.h == 52 and s.texPath:find("riichi_1000_v.tga", 1, true) ~= nil, "right riichi stick is vertical")
+    check(s.y >= 308 and s.y + s.h <= 396, "right stick stays within the right slot")
+  end
+  for _, s in ipairs(byPos.left or {}) do
+    eq(s.x, 392, "left riichi stick is centred in its vertical slot")
+    check(s.w == 12 and s.h == 52 and s.texPath:find("riichi_1000_v.tga", 1, true) ~= nil, "left riichi stick is vertical")
+    check(s.y >= 308 and s.y + s.h <= 396, "left stick stays within the left slot")
+  end
+  for _, s in ipairs(byPos.bottom or {}) do
+    eq(s.x, 486, "bottom riichi stick is centred horizontally in its slot")
+    check(s.w == 52 and s.h == 12 and s.texPath:find("riichi_1000.tga", 1, true) ~= nil, "bottom riichi stick is horizontal")
+    check(s.y >= 459 and s.y + s.h <= 475, "bottom stick stays in the bottom slot area")
+  end
+  UI:Capture("soul_table")
+
+  -- With no riichi declared / no carried sticks, no stick or glow remains.
+  g.state.riichi = { 0, 0, 0, 0 }; g.state.riichiSticks = 0
+  App:Refresh()
+  local zero = 0
+  for _, item in ipairs(tableUI.pool.items) do
+    local b = item.frame; local d = b.data
+    if b:IsShown() and d and d.meta and d.meta.kind == "riichi_stick" then zero = zero + 1 end
+  end
+  eq(zero, 0, "no riichi sticks are drawn when the pot is empty")
+  eq(tableUI.riichiStickCount, 0, "table stick counter is zero with no riichi")
+  for pos, glow in pairs(tableUI.riichiGlow) do check(not glow:IsShown(), "riichi glow " .. pos .. " is hidden with no riichi") end
 end
 
 print(string.format("UI RIVER: %d passed, %d failed", passed, failed))

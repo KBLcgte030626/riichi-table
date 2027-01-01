@@ -24,6 +24,36 @@ local DOCK_COMPACT_X, DOCK_COMPACT_Y, DOCK_COMPACT_W, DOCK_COMPACT_H = 610, 472,
 local DOCK_COMPACT_AVAIL = 238
 local COMPACT_BUTTON_H = 56
 
+-- Mahjong Soul-style table layout, derived from the user-supplied
+-- riichi_table_clean.png (1600 x 1600, table_layout.json) scaled to 704 px
+-- high and centred in the 1024 x 704 view (x = 160 + original * 0.44).
+-- The centre console occupies x413..611 / y253..451 and already carries the
+-- four wind, four score and centre-info slots in the supplied table art.
+local SOUL_DORA = { x = 26, y = 72, w = 40, h = 54, gap = 4, count = 5 }
+local SOUL_RIICHI_SLOTS = {
+  bottom = { x = 468, y = 459, w = 88, h = 13, vertical = false },
+  top = { x = 468, y = 232, w = 88, h = 13, vertical = false },
+  left = { x = 392, y = 308, w = 13, h = 88, vertical = true },
+  right = { x = 619, y = 308, w = 13, h = 88, vertical = true },
+}
+local SOUL_CENTER_WIND = {
+  bottom = { 432, 406, 26, 26 }, right = { 566, 406, 26, 26 },
+  top = { 566, 272, 26, 26 }, left = { 432, 272, 26, 26 },
+}
+local SOUL_CENTER_SCORE = {
+  bottom = { 470, 407, 84, 24, 15, false }, top = { 470, 272, 84, 24, 15, false },
+  left = { 430, 309, 30, 84, 12, true }, right = { 564, 309, 30, 84, 12, true },
+}
+-- Rivers around the smaller central console: top/bottom 8 per row x 3 rows
+-- (24 discards) in compact 22x30 tiles, leaving the riichi-stick slots clear;
+-- side rivers stay 6 rows x up to 4 sideways columns (24 discards).
+local SOUL_RIVER = {
+  top = { kind = "h", x0 = 582, y0 = 201, dx = -23, dy = -31, perRow = 8, w = 22, h = 30, max = 24 },
+  bottom = { kind = "h", x0 = 421, y0 = 476, dx = 23, dy = 31, perRow = 8, w = 22, h = 30, max = 24 },
+  left = { kind = "v", x0 = 350, y0 = 260, dx = -40, dy = 31, rot = "cw", fromTop = true, max = 24 },
+  right = { kind = "v", x0 = 638, y0 = 260, dx = 40, dy = 31, rot = "ccw", max = 24 },
+}
+
 -- Rich own-hand tenpai preview: real wait tile faces with per-wait ron/tsumo
 -- han, shown in place of the plain GameTooltip while hovering a discard that
 -- leaves tenpai. Up to 13 waits fit in one or two rows.
@@ -117,18 +147,22 @@ function Table:Build(app)
   view:EnableMouse(false)
   self.view = view
 
-  -- Static backgrounds of player panels and info strips
-  Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 290, 60, 444, 72)
-  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.32, 302, 60, 420, 1)
+  -- User-supplied table art (scaled to the view) replaces the old flat green
+  -- felt and hand-painted centre console.  It already contains the console,
+  -- wind boxes, score boxes, info box and the four riichi-stick slots.
+  Theme.Tex(view, "BACKGROUND", "table_soul.tga", 0, 0, 1024, 704)
+  -- Subtle nameplates over the table; seats' winds and scores now live in the
+  -- central console, so the old oversized top/left/right info panels are gone.
+  Theme.Color(view, "BACKGROUND", 0.012, 0.03, 0.028, 0.58, 336, 62, 118, 38)
   Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 12, 174, 152, 296)
-  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.32, 22, 174, 132, 1)
+  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.28, 22, 174, 132, 1)
   Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 860, 174, 152, 296)
-  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.32, 870, 174, 132, 1)
-  Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 14, 562, 286, 38)
-  -- Centre console background and gold rules
-  Theme.Color(view, "BACKGROUND", 0.012, 0.055, 0.05, 0.74, 430, 300, 164, 100)
-  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.35, 440, 300, 144, 1)
-  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.2, 440, 399, 144, 1)
+  Theme.Color(view, "BACKGROUND", 0.84, 0.7, 0.44, 0.28, 870, 174, 132, 1)
+  Theme.Color(view, "BACKGROUND", PANEL_BG[1], PANEL_BG[2], PANEL_BG[3], PANEL_BG[4], 14, 562, 190, 40)
+  -- Top-left dora panel, like the reference crop: five 3:4 slots (real dora
+  -- indicators plus orange tile-backs for as-yet-unflipped kan slots), with
+  -- 100-point honba and 1000-point riichi-stick counters below.
+  Theme.Tex(view, "BACKGROUND", "dora_panel.tga", 14, 64, 250, 100)
 
   -- Seat panels: labels and badges
   self.pos = {}
@@ -145,16 +179,41 @@ function Table:Build(app)
   makeSeat("left", { windX = 22, windY = 184, windSize = 34, nameX = 62, nameY = 181, nameW = 94, scoreX = 62, scoreY = 200, scoreW = 94, subX = 22, subY = 224, subW = 134, nameSize = 13, scoreSize = 15 })
   makeSeat("right", { windX = 978, windY = 184, windSize = 34, nameX = 868, nameY = 181, nameW = 102, scoreX = 868, scoreY = 200, scoreW = 102, subX = 866, subY = 224, subW = 134, nameSize = 13, scoreSize = 15 })
   makeSeat("bottom", { windX = 20, windY = 566, windSize = 30, nameX = 56, nameY = 563, nameW = 112, scoreX = 170, scoreY = 564, scoreW = 124, subX = 56, subY = 580, subW = 112, nameSize = 13, scoreSize = 17, subSize = 9 })
-  for _, s in pairs(self.pos) do s.align = nil end
+  for _, s in pairs(self.pos) do
+    s.align = nil
+    -- Seat winds and scores are drawn in the centre console instead.
+    s.windTex:Hide(); s.wind:Hide(); s.score:Hide()
+  end
 
-  -- Centre info
-  self.roundLabel = Theme.Label(view, "", "BOLD", 19, Theme.C.gold, 432, 301, 160, 26, "CENTER", "MIDDLE")
-  self.wallLabel = Theme.Label(view, "", "REGULAR", 11, Theme.C.cream, 432, 326, 160, 16, "CENTER", "MIDDLE")
-  self.doraLabel = Theme.Label(view, "宝牌", "REGULAR", 10, Theme.C.muted, 438, 349, 28, 16, "LEFT", "MIDDLE")
-  Theme.Tex(view, "ARTWORK", "riichi_100.tga", 458, 371, 36, 9, 0.96)
-  Theme.Tex(view, "ARTWORK", "riichi_1000.tga", 530, 371, 36, 9, 0.96)
-  self.honbaLabel = Theme.Label(view, "本场 0", "REGULAR", 10, Theme.C.cream, 442, 382, 68, 14, "CENTER", "MIDDLE")
-  self.sticksLabel = Theme.Label(view, "供托 0", "REGULAR", 10, Theme.C.cream, 514, 382, 68, 14, "CENTER", "MIDDLE")
+  -- Mahjong Soul-style centre console: winds in the four corners, scores on
+  -- the four sides (left/right vertical digits), round/wall/counters inside
+  -- the supplied centre-info box.
+  self.centerWind = {}
+  self.centerScore = {}
+  for _, pos in ipairs({"bottom", "right", "top", "left"}) do
+    local b = SOUL_CENTER_WIND[pos]
+    self.centerWind[pos] = Theme.Label(view, "", "BOLD", 17, Theme.C.cream, b[1], b[2], b[3], b[4], "CENTER", "MIDDLE")
+    local c = SOUL_CENTER_SCORE[pos]
+    self.centerScore[pos] = Theme.Label(view, "", "BOLD", c[5], Theme.C.gold, c[1], c[2], c[3], c[4], "CENTER", "MIDDLE")
+    self.centerScore[pos].vertical = c[6]
+  end
+  self.roundLabel = Theme.Label(view, "", "BOLD", 20, Theme.C.goldBright, 464, 314, 96, 28, "CENTER", "MIDDLE")
+  self.wallLabel = Theme.Label(view, "", "REGULAR", 12, Theme.C.cream, 464, 342, 96, 18, "CENTER", "MIDDLE")
+  self.centerMeta = Theme.Label(view, "", "REGULAR", 9, Theme.C.muted, 462, 362, 100, 16, "CENTER", "MIDDLE")
+
+  -- Top-left dora panel counters (the stick icons are static; counts update).
+  Theme.Tex(view, "ARTWORK", "riichi_100.tga", 28, 136, 44, 11, 0.98)
+  Theme.Tex(view, "ARTWORK", "riichi_1000.tga", 136, 136, 44, 11, 0.98)
+  self.honbaLabel = Theme.Label(view, "×0", "BOLD", 13, Theme.C.cream, 74, 130, 44, 20, "LEFT", "MIDDLE")
+  self.sticksLabel = Theme.Label(view, "×0", "BOLD", 13, Theme.C.cream, 182, 130, 44, 20, "LEFT", "MIDDLE")
+
+  -- Gold backlight behind a declared riichi stick so it reads immediately.
+  self.riichiGlow = {}
+  for pos, s in pairs(SOUL_RIICHI_SLOTS) do
+    local g = Theme.Color(view, "ARTWORK", 1.0, 0.86, 0.42, 0.28, s.x - 2, s.y - 2, s.w + 4, s.h + 4)
+    g:Hide()
+    self.riichiGlow[pos] = g
+  end
 
   -- Footer labels
   self.footerLeft = Theme.Label(view, "", "REGULAR", 11, Theme.C.muted, 20, 678, 700, 18, "LEFT", "MIDDLE")
@@ -700,56 +759,69 @@ function Table:Refresh()
   local pool = self.pool
   pool:Begin()
 
-  -- Centre console
+  -- Centre console: round / remaining wall / honba & riichi counters, with the
+  -- four seat winds and scores filled in the supplied table-art slots below.
   self.roundLabel:SetText(roundName(st))
-  local activeTag = ""
-  if st.phase == "discard" and st.turnSeat then
-    local offset = (st.turnSeat - st.dealerSeat) % 4
-    activeTag = " · " .. (NS.WINDS[offset + 1] or "东") .. "家行动"
-  -- No "鸣牌中" / waiting tag here: the table must not reveal that a call window is open.
-  elseif st.phase == "handEnd" then activeTag = " · 本局结束"
-  elseif st.phase == "gameEnd" then activeTag = " · 终局" end
-  self.wallLabel:SetText("余牌 " .. tostring(#st.liveWall) .. activeTag)
-  self.honbaLabel:SetText("本场 " .. tostring(st.honba))
-  self.sticksLabel:SetText("供托 " .. tostring(st.riichiSticks))
-  local dora = st.doraIndicators or {}
-  local dn = math.min(#dora, 5)
-  local dx = 468 + (5 - dn) * 10
-  for i = 1, dn do
-    local id = dora[i]
-    local typ = Hand.typeOf(id)
-    pool:Add({
-      cell = Theme.CellForTile(id, aka, false), x = dx + (i - 1) * 21, y = 342, w = 20, h = 27,
-      tipTitle = "宝牌指示牌 · " .. Hand.tileName(id, aka),
-      tipLines = { "宝牌为 " .. TILES[NS.DORA_NEXT[typ]].name .. "；每张加 1 番（里宝牌仅立直和牌时翻开）" },
-    })
-  end
+  self.wallLabel:SetText("余牌 " .. tostring(#st.liveWall))
+  self.centerMeta:SetText("本场 " .. tostring(st.honba) .. " · 供托 " .. tostring(st.riichiSticks))
+  self.honbaLabel:SetText("×" .. tostring(st.honba))
+  self.sticksLabel:SetText("×" .. tostring(st.riichiSticks))
 
-  -- Player panels
-  for pos, cfg in pairs({
-    top = {}, left = {}, right = {},
-  }) do
+  -- Player nameplates (winds/scores live in the centre console now).
+  for _, pos in ipairs({ "top", "left", "right", "bottom" }) do
     local seat = posSeat[pos]
     local info = self.pos[pos]
     local windIdx = (seat - st.dealerSeat) % 4 + 1
-    setBadge(info, NS.WINDS[windIdx], windIdx == 1)
     info.name:SetText(ses:GetSeatDisplayName(seat))
-    local score = st.scores[seat] or 0
-    info.score:SetText(Util.comma(score))
-    info.score:SetTextColor(score < 0 and Theme.C.red[1] or Theme.C.gold[1], score < 0 and Theme.C.red[2] or Theme.C.gold[2], score < 0 and Theme.C.red[3] or Theme.C.gold[3], 1)
     info.sub:SetText(self:SeatSubText(st, seat, true))
-    self:DrawMiniTiles(st, seat, pos, aka, pool, doraTypes)
+    local cw = self.centerWind[pos]
+    cw:SetText(NS.WINDS[windIdx])
+    local activeSeat = (st.phase == "discard" and st.turnSeat == seat)
+    if windIdx == 1 then
+      cw:SetTextColor(1.0, 0.42, 0.34, 1)
+    elseif activeSeat then
+      cw:SetTextColor(1.0, 0.90, 0.52, 1)
+    else
+      cw:SetTextColor(0.58, 0.86, 0.82, 1)
+    end
+    local score = st.scores[seat] or 0
+    local cs = self.centerScore[pos]
+    local num = tostring(score)
+    if cs.vertical then
+      local parts = {}
+      for ci = 1, #num do parts[#parts + 1] = num:sub(ci, ci) end
+      cs:SetText(table.concat(parts, "\n"))
+    else
+      cs:SetText(num)
+    end
+    if score < 0 then cs:SetTextColor(Theme.C.red[1], Theme.C.red[2], Theme.C.red[3], 1)
+    elseif activeSeat then cs:SetTextColor(Theme.C.goldBright[1], Theme.C.goldBright[2], Theme.C.goldBright[3], 1)
+    else cs:SetTextColor(Theme.C.cream[1], Theme.C.cream[2], Theme.C.cream[3], 1) end
+    if pos ~= "bottom" then self:DrawMiniTiles(st, seat, pos, aka, pool, doraTypes) end
   end
-  -- Absolute bottom seat info
-  local binfo = self.pos.bottom
-  local bseat = posSeat.bottom
-  local bWind = (bseat - st.dealerSeat) % 4 + 1
-  setBadge(binfo, NS.WINDS[bWind], bWind == 1)
-  binfo.name:SetText(ses:GetSeatDisplayName(bseat))
-  local bscore = st.scores[bseat] or 0
-  binfo.score:SetText(Util.comma(bscore))
-  binfo.score:SetTextColor(bscore < 0 and Theme.C.red[1] or Theme.C.gold[1], bscore < 0 and Theme.C.red[2] or Theme.C.gold[2], bscore < 0 and Theme.C.red[3] or Theme.C.gold[3], 1)
-  binfo.sub:SetText(self:SeatSubText(st, bseat, true))
+
+  -- Top-left dora indicator panel: real visible indicators fill the first
+  -- slots; unused kan-dora slots show the orange tile-back art from the theme.
+  local dora = st.doraIndicators or {}
+  local dn = math.min(#dora, SOUL_DORA.count)
+  for slot = 1, SOUL_DORA.count do
+    local dx = SOUL_DORA.x + (slot - 1) * (SOUL_DORA.w + SOUL_DORA.gap)
+    if slot <= dn then
+      local id = dora[slot]
+      local typ = Hand.typeOf(id)
+      pool:Add({
+        cell = Theme.CellForTile(id, aka, false), x = dx, y = SOUL_DORA.y, w = SOUL_DORA.w, h = SOUL_DORA.h,
+        tipTitle = "宝牌指示牌 · " .. Hand.tileName(id, aka),
+        tipLines = { "宝牌为 " .. TILES[NS.DORA_NEXT[typ]].name .. "；每张加 1 番（里宝牌仅立直和牌时翻开）" },
+      })
+    else
+      pool:Add({
+        file = "dora_slot.tga", x = dx, y = SOUL_DORA.y, w = SOUL_DORA.w, h = SOUL_DORA.h,
+        tipTitle = "宝牌指示牌（未翻开）",
+        tipLines = { "杠后依次翻开；当前显示的宝牌指示牌已计算入宝牌。" },
+      })
+    end
+  end
 
   -- Rivers
   local function drawRiver(seat, cfg)
@@ -761,10 +833,11 @@ function Table:Refresh()
       local idx = i - 1
       local x, y, w, h, rot
       if cfg.kind == "h" then
-        local c, r = idx % 7, math.floor(idx / 7)
+        local perRow = cfg.perRow or 7
+        local c, r = idx % perRow, math.floor(idx / perRow)
         x = cfg.x0 + c * (cfg.dx or 29)
         y = cfg.y0 + r * cfg.dy
-        w, h = RIVER_W, RIVER_H
+        w, h = cfg.w or RIVER_W, cfg.h or RIVER_H
       else
         -- Sideways side rivers (left / right neighbours): landscape tiles rotated
         -- 90 degrees toward that neighbour's seat (left neighbour clockwise, right
@@ -794,20 +867,54 @@ function Table:Refresh()
       col = col + 1
     end
   end
-  -- Horizontal rivers also start against the table centre and extend outward
-  -- toward each player (top: y230 growing upward; bottom: y440 growing downward).
-  -- Each row reads left-to-right from that player's own seat: bottom uses screen
-  -- x405→, while top (rotated 180°) uses screen x579→405 (dx=-29).
-  drawRiver(posSeat.top, { kind = "h", x0 = 579, y0 = 230, dx = -29, dy = -40, max = 28 })
-  drawRiver(posSeat.bottom, { kind = "h", x0 = 405, y0 = 440, dy = 40, max = 28 })
-  -- Sideways neighbours: inner column starts at x305 (left) / x682 (right), 37x28
-  -- landscape tiles with 40px column pitch and 31px row pitch. With up to four
-  -- columns (24 discards) left fits x185..342 and right x682..839, clear of the
-  -- player panels (end x164 / start x860) and of the centre console.
-  -- Left neighbour (上家): top→bottom on screen = their left→right; right neighbour
-  -- (下家): bottom→top on screen = their left→right.
-  drawRiver(posSeat.left, { kind = "v", x0 = 305, y0 = 260, dx = -40, dy = 31, rot = "cw", fromTop = true, max = 24 })
-  drawRiver(posSeat.right, { kind = "v", x0 = 682, y0 = 260, dx = 40, dy = 31, rot = "ccw", max = 24 })
+  -- Rivers around the Soul-style centre console from the supplied table art.
+  -- Top/bottom use 8-per-row compact 22x30 tiles (3 rows = 24 discards), kept
+  -- clear of the 28px-high riichi-stick slots just outside the console.
+  -- Sideways neighbours keep 37x28 landscape tiles in up to four columns of
+  -- six, now starting outside the stick slots (left x350.., right x638..).
+  drawRiver(posSeat.top, SOUL_RIVER.top)
+  drawRiver(posSeat.bottom, SOUL_RIVER.bottom)
+  drawRiver(posSeat.left, SOUL_RIVER.left)
+  drawRiver(posSeat.right, SOUL_RIVER.right)
+
+  -- Riichi sticks physically on the table: each active riichi declarer gets
+  -- a 1000-point stick in its supplied slot (bottom/top/left/right), with a
+  -- gold backlight. Leftover sticks carried from previous drawn hands are
+  -- stacked in the bottom slot so the visible count matches st.riichiSticks.
+  local activeRiichi = 0
+  local function addStick(pos, seat, dy, extraNo)
+    local slot = SOUL_RIICHI_SLOTS[pos]
+    local w, h = slot.vertical and 12 or 52, slot.vertical and 52 or 12
+    local x = math.floor(slot.x + (slot.w - w) / 2)
+    local y = math.floor(slot.y + (slot.h - h) / 2) + (dy or 0)
+    local lines
+    if extraNo then
+      lines = { "此前留下、尚未被领取的供托立直棒（1000 点）。", "和牌者收取全部供托；荒牌流局时留在牌桌上。" }
+    else
+      lines = { "立直宣言者供托在牌桌上的 1000 点立直棒。", "和牌者收取全部供托；荒牌流局时留在牌桌上。" }
+    end
+    pool:Add({
+      file = slot.vertical and "riichi_1000_v.tga" or "riichi_1000.tga",
+      x = x, y = y, w = w, h = h,
+      tipTitle = "立直棒 · 1000 点", tipLines = lines,
+      meta = { kind = "riichi_stick", seat = seat, pos = pos, extra = extraNo or false },
+    })
+  end
+  for _, pos in ipairs({ "bottom", "right", "top", "left" }) do
+    local seat = posSeat[pos]
+    if (st.riichi[seat] or 0) > 0 then
+      activeRiichi = activeRiichi + 1
+      addStick(pos, seat, 0, nil)
+    end
+  end
+  local carried = math.max(0, (st.riichiSticks or 0) - activeRiichi)
+  local carriedShown = math.min(carried, 4)
+  for k = 1, carriedShown do addStick("bottom", nil, 2 + (k - 1) * 2, k) end
+  self.riichiStickCount = activeRiichi + carried
+  for pos, g in pairs(self.riichiGlow) do
+    local seat = posSeat[pos]
+    g:SetShown(((st.riichi[seat] or 0) > 0) or (pos == "bottom" and carried > 0))
+  end
 
   -- Interaction state
   local allowed = mySeat and ses.game:getActions(mySeat) or {}
