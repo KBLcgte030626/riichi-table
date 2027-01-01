@@ -402,6 +402,58 @@ do
   eq(st.ippatsu[1], false, "ippatsu expires after own next discard"); eq(st.riichi[1], 2, "riichi remains after discard")
 end
 do
+  -- Riichi declaration discard was called: the riichi player's next discard
+  -- also carries the sideways marker; later discards return to normal.
+  local g = newG(RULES)
+  local X = cid(28, 1) -- East discarded for riichi
+  local p1 = hand({{1},{2},{3},{4},{5},{6},{7},{8},{9},{11},{12},{23,2}}); table.insert(p1, X)
+  -- Seat2 holds two copies of East so it can pon the riichi declaration tile.
+  local p2 = { cid(1,1), cid(4,1), cid(7,1), cid(10,1), cid(13,1), cid(16,1), cid(19,1), cid(22,1), cid(25,1), cid(28,2), cid(28,3), cid(32,1), cid(33,1) }
+  setup(g, { hands = { p1, p2, JUNK13, JUNK13 }, drawnTile = X, liveWall = dummyWall(8), scores = { 25000, 25000, 25000, 25000 } })
+  check(g:apply(1, { type = "riichi", tile = X }), "carry test: seat1 riichi applies")
+  local st = g.state
+  local decl = st.discards[1][#st.discards[1]]
+  check(decl.riichi == true and decl.riichiCarry ~= true, "carry test: declaration tile is riichi, not carry")
+  check(st.pending ~= nil and st.pending.from == 1, "carry test: declaration opens a claim window")
+  check(g:apply(2, { type = "pon" }), "carry test: seat2 pons the riichi declaration tile")
+  check(decl.called == true and decl.riichi == true, "carry test: called declaration keeps riichi flag and called=true")
+  check(st.melds[2][1] and st.melds[2][1].kind == "pon", "carry test: seat2 pon meld built")
+
+  -- Seat1's next discard (after the call) is sideways/carry.
+  local nextTile = cid(29, 2) -- South copy2 (not held by seat1, no claim possible)
+  table.insert(st.hands[1], nextTile)
+  st.turnSeat = 1; st.phase = "discard"; st.drawnTile = nextTile
+  check(g:doDiscard(1, nextTile), "carry test: riichi player's next discard applies")
+  local carry = st.discards[1][#st.discards[1]]
+  eq(carry.riichi, false, "carry test: next discard is not a second declaration")
+  eq(carry.riichiCarry, true, "carry test: next discard is flagged sideways after called declaration")
+
+  -- The discard after that is normal again (only one carry step, even if the
+  -- carry discard itself is later called).
+  carry.called = true
+  local thirdTile = cid(29, 3)
+  table.insert(st.hands[1], thirdTile)
+  st.turnSeat = 1; st.phase = "discard"; st.drawnTile = thirdTile
+  check(g:doDiscard(1, thirdTile), "carry test: subsequent discard applies")
+  local third = st.discards[1][#st.discards[1]]
+  eq(third.riichi, false, "carry test: third discard is not a declaration")
+  eq(third.riichiCarry, false, "carry test: third discard is not sideways")
+
+  -- A riichi declaration that is NOT called does not mark the next discard.
+  local g2 = newG(RULES)
+  local p1b = hand({{1},{2},{3},{4},{5},{6},{7},{8},{9},{11},{12},{23,2}}); table.insert(p1b, X)
+  setup(g2, { hands = { p1b, JUNK13, JUNK13, JUNK13 }, drawnTile = X, liveWall = dummyWall(8), scores = { 25000, 25000, 25000, 25000 } })
+  check(g2:apply(1, { type = "riichi", tile = X }), "carry test: uncalled riichi applies")
+  local st2 = g2.state
+  check(st2.discards[1][#st2.discards[1]].called == false, "carry test: uncalled declaration stays in river")
+  local next2 = cid(29, 2)
+  table.insert(st2.hands[1], next2)
+  st2.turnSeat = 1; st2.phase = "discard"; st2.drawnTile = next2
+  check(g2:doDiscard(1, next2), "carry test: discard after uncalled riichi applies")
+  local after2 = st2.discards[1][#st2.discards[1]]
+  eq(after2.riichiCarry, false, "carry test: next discard stays normal when declaration was not called")
+end
+do
   -- Riichi restrictions: need >=1000 points and >=4 tiles in live wall
   local g = newG(RULES)
   local X = cid(28, 1)

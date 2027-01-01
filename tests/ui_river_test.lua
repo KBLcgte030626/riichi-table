@@ -29,7 +29,7 @@ end
 local function fillerHand()
   return { cid(1, 1), cid(1, 2), cid(1, 3), cid(1, 4), cid(9, 1), cid(9, 2), cid(9, 3), cid(9, 4), cid(10, 1), cid(10, 2), cid(10, 3), cid(10, 4), cid(18, 1) }
 end
-local function discard(tile, riichi) return { tile = tile, riichi = riichi and true or false } end
+local function discard(tile, marked) return { tile = tile, riichi = false, mark = marked and true or false } end
 local function setupState(g, t)
   local st = g.state
   st.phase = t.phase or "discard"
@@ -359,6 +359,108 @@ do
   eq(zero, 0, "no riichi sticks are drawn when the pot is empty")
   eq(tableUI.riichiStickCount, 0, "table stick counter is zero with no riichi")
   for pos, glow in pairs(tableUI.riichiGlow) do check(not glow:IsShown(), "riichi glow " .. pos .. " is hidden with no riichi") end
+end
+
+print("== riichi declaration discards are sideways; a called declaration's next discard is sideways too ==")
+do
+  local g = Game.new(990104, ses.room.members, rules)
+  local f = fillerHand(); local own = fillerHand(); own[#own + 1] = cid(34, 1)
+  local D1, D2, D3, D4 = {}, {}, {}, {}
+  for i = 1, 9 do
+    -- Discard 2 = riichi declaration; discard 4 = sideways continuation after
+    -- that declaration was called; all others are ordinary discards.
+    D1[i] = { tile = cid(i, 1), riichi = (i == 2), riichiCarry = (i == 4), called = false }
+    D2[i] = { tile = cid(i + 9, 2), riichi = (i == 2), riichiCarry = (i == 4), called = false }
+    D3[i] = { tile = cid(i + 18, 3), riichi = (i == 2), riichiCarry = (i == 4), called = false }
+    D4[i] = { tile = cid(i, 4), riichi = (i == 2), riichiCarry = (i == 4), called = false }
+  end
+  setupState(g, {
+    phase = "discard", turnSeat = 2, drawnTile = nil,
+    hands = { own, Util.arrayCopy(f), Util.arrayCopy(f), Util.arrayCopy(f) },
+    discards = { D1, D2, D3, D4 }, liveWall = dummyWall(20, 31),
+  })
+  g.state.handSerial = 4
+  ses.game = g; ses.gameId = "GRIICHI_SIDE"; ses.seq = 1; ses.mySeat = 1
+  ses.autoSeats = { [2] = true, [3] = true, [4] = true }
+  tableUI:ResetThinkClock(); tableUI.hoverType = nil
+  App:Refresh()
+
+  local rivers, sideCount = {}, {}
+  for _, item in ipairs(tableUI.pool.items) do
+    local b = item.frame; local d = b.data
+    if b:IsShown() and d and d.meta and d.meta.kind == "river" then
+      local rb = b:Resolve()
+      local rec = {
+        seat = d.meta.seat, x = math.floor(rb.left + 0.5), y = math.floor(rb.top + 0.5),
+        w = math.floor(b:GetWidth() + 0.5), h = math.floor(b:GetHeight() + 0.5),
+        texPath = d.tex and d.tex.texPath or "", coords = d.tex and d.tex.coords,
+        meta = d.meta, tip = d.tipLines or {}, title = d.tipTitle,
+      }
+      rivers[d.meta.seat] = rivers[d.meta.seat] or {}
+      table.insert(rivers[d.meta.seat], rec)
+      if d.meta.sideways then sideCount[d.meta.seat] = (sideCount[d.meta.seat] or 0) + 1 end
+    end
+  end
+  eq(#(rivers[1] or {}), 9, "bottom has nine discards"); eq(#(rivers[2] or {}), 9, "right has nine discards")
+  eq(#(rivers[3] or {}), 9, "top has nine discards"); eq(#(rivers[4] or {}), 9, "left has nine discards")
+  for seat = 1, 4 do eq(sideCount[seat], 2, "seat " .. seat .. " has exactly two sideways discards (declaration + carry)") end
+
+  local function pick(seat, kind)
+    local out = nil
+    for _, r in ipairs(rivers[seat] or {}) do
+      if kind == "decl" and r.meta.riichiDecl then out = r end
+      if kind == "carry" and r.meta.riichiCarry then out = r end
+    end
+    return out
+  end
+
+  -- Bottom: upright normal, sideways declaration/carry are 28x21 landscape using cw river atlas, centred on slots.
+  local bd, bc = pick(1, "decl"), pick(1, "carry")
+  check(bd and bd.x == 441 and bd.y == 480 and bd.w == 28 and bd.h == 21, "bottom riichi declaration is a 28x21 sideways tile", bd and (bd.x .. "," .. bd.y .. " " .. bd.w .. "x" .. bd.h))
+  check(bc and bc.x == 487 and bc.y == 480 and bc.w == 28 and bc.h == 21, "bottom called-riichi carry discard is also sideways at the next slot", bc and (bc.x .. "," .. bc.y .. " " .. bc.w .. "x" .. bc.h))
+  for _, r in ipairs({bd, bc}) do
+    check(r.texPath:find("tiles_river.tga", 1, true) ~= nil and r.coords[1] < 0.47, "bottom riichi tiles use the clockwise sideways bank")
+    check(r.tip[1] == (r.meta.riichiDecl and "立直宣言牌" or "立直宣言牌（被鸣后的下一张，横摆）"), "bottom riichi tile tooltip names declaration / carry")
+  end
+
+  -- Top: mirrored bank (ccw), same 28x21 size.
+  local td, tc = pick(3, "decl"), pick(3, "carry")
+  check(td and td.x == 556 and td.y == 205 and td.w == 28 and td.h == 21, "top riichi declaration is sideways at 28x21", td and (td.x .. "," .. td.y .. " " .. td.w .. "x" .. td.h))
+  check(tc and tc.x == 510 and tc.y == 205 and tc.w == 28 and tc.h == 21, "top called-riichi carry discard is sideways too", tc and (tc.x .. "," .. tc.y .. " " .. tc.w .. "x" .. tc.h))
+  for _, r in ipairs({td, tc}) do
+    check(r.texPath:find("tiles_river.tga", 1, true) ~= nil and r.coords[1] >= 0.5, "top riichi tiles use the counter-clockwise sideways bank")
+  end
+
+  -- Right/left: normal discards are landscape 37x28; riichi makes them portrait 28x37 upright.
+  local rd, rc = pick(2, "decl"), pick(2, "carry")
+  check(rd and rd.x == 642 and rd.y == 379 and rd.w == 28 and rd.h == 37, "right riichi declaration is a 28x37 upright portrait tile", rd and (rd.x .. "," .. rd.y .. " " .. rd.w .. "x" .. rd.h))
+  check(rc and rc.x == 642 and rc.y == 317 and rc.w == 28 and rc.h == 37, "right called-riichi carry discard is also portrait", rc and (rc.x .. "," .. rc.y .. " " .. rc.w .. "x" .. rc.h))
+  local ld, lc = pick(4, "decl"), pick(4, "carry")
+  check(ld and ld.x == 354 and ld.y == 286 and ld.w == 28 and ld.h == 37, "left riichi declaration is a 28x37 upright portrait tile", ld and (ld.x .. "," .. ld.y .. " " .. ld.w .. "x" .. ld.h))
+  check(lc and lc.x == 354 and lc.y == 348 and lc.w == 28 and lc.h == 37, "left called-riichi carry discard is also portrait", lc and (lc.x .. "," .. lc.y .. " " .. lc.w .. "x" .. lc.h))
+  for _, r in ipairs({rd, rc, ld, lc}) do
+    check(r.texPath:find("tiles.tga", 1, true) ~= nil and r.texPath:find("tiles_river.tga", 1, true) == nil, "left/right riichi tiles use the upright portrait atlas")
+  end
+
+  -- All riichi tiles stay clear of their riichi-stick slots and neighbouring normal tiles remain normal.
+  check(td.y + td.h <= 226 and tc.y + tc.h <= 226, "top riichi tiles stay above the top stick slot y232")
+  check(bd.y >= 480 and bc.y >= 480, "bottom riichi tiles stay below the bottom stick slot y472")
+  check(ld.x + ld.w <= 382 and rd.x >= 642, "side riichi tiles stay outside the left/right stick slots")
+  local bottomNormal, sideNormal = 0, 0
+  for _, r in ipairs(rivers[1] or {}) do
+    if not r.meta.sideways then
+      bottomNormal = bottomNormal + 1
+      check(r.w == 22 and r.h == 30 and r.texPath:find("tiles.tga", 1, true) ~= nil and r.tip[1] == "牌河弃牌", "bottom ordinary discard stays 22x30 upright")
+    end
+  end
+  for _, r in ipairs(rivers[4] or {}) do
+    if not r.meta.sideways then
+      sideNormal = sideNormal + 1
+      check(r.w == 37 and r.h == 28 and r.texPath:find("tiles_river.tga", 1, true) ~= nil and r.tip[1] == "牌河弃牌", "left ordinary discard stays a 37x28 landscape tile")
+    end
+  end
+  eq(bottomNormal, 7, "bottom has seven ordinary discards"); eq(sideNormal, 7, "left has seven ordinary discards")
+  UI:Capture("riichi_sideways")
 end
 
 print(string.format("UI RIVER: %d passed, %d failed", passed, failed))

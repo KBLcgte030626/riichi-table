@@ -48,8 +48,8 @@ local SOUL_CENTER_SCORE = {
 -- (24 discards) in compact 22x30 tiles, leaving the riichi-stick slots clear;
 -- side rivers stay 6 rows x up to 4 sideways columns (24 discards).
 local SOUL_RIVER = {
-  top = { kind = "h", x0 = 582, y0 = 201, dx = -23, dy = -31, perRow = 8, w = 22, h = 30, max = 24 },
-  bottom = { kind = "h", x0 = 421, y0 = 476, dx = 23, dy = 31, perRow = 8, w = 22, h = 30, max = 24 },
+  top = { kind = "h", x0 = 582, y0 = 201, dx = -23, dy = -31, perRow = 8, w = 22, h = 30, max = 24, riichiBank = "ccw" },
+  bottom = { kind = "h", x0 = 421, y0 = 476, dx = 23, dy = 31, perRow = 8, w = 22, h = 30, max = 24, riichiBank = "cw" },
   left = { kind = "v", x0 = 350, y0 = 260, dx = -40, dy = 31, rot = "cw", fromTop = true, max = 24 },
   right = { kind = "v", x0 = 638, y0 = 260, dx = 40, dy = 31, rot = "ccw", max = 24 },
 }
@@ -854,15 +854,39 @@ function Table:Refresh()
         rot = cfg.rot
       end
       local badge, isTypeDora, isAka = doraMark(e.tile, aka, doraTypes)
-      local lines = { e.riichi and "立直宣言牌" or "牌河弃牌" }
+      local sideways = e.riichi == true or e.riichiCarry == true
+      local drawX, drawY, drawW, drawH, drawRot = x, y, w, h, rot
+      local lines
+      if e.riichi then lines = { "立直宣言牌" }
+      elseif e.riichiCarry then lines = { "立直宣言牌（被鸣后的下一张，横摆）" }
+      else lines = { "牌河弃牌" } end
+      if sideways then
+        if cfg.kind == "h" then
+          -- Bottom/top normal river tiles are upright portrait (22x30); the
+          -- riichi tile turns sideways to 28x21 landscape (cw bottom, ccw top).
+          drawW, drawH = 28, 21
+          drawX = x + math.floor((w - drawW) / 2)
+          drawY = y + math.floor((h - drawH) / 2)
+          drawRot = cfg.riichiBank or "cw"
+        else
+          -- Left/right normal river tiles are already sideways 37x28; their
+          -- riichi tile turns to an upright portrait tile 28x37 instead.
+          drawW, drawH = 28, 37
+          drawX = x + math.floor((w - drawW) / 2)
+          drawY = y + math.floor((h - drawH) / 2)
+          drawRot = nil
+        end
+      end
       local dtip = doraTip(isTypeDora, isAka)
       if dtip then lines[#lines + 1] = dtip end
       local hopt = hoverOpts(Hand.typeOf(e.tile), hoverType)
       pool:Add({
-        cell = Theme.CellForTile(e.tile, aka, false), x = x, y = y, w = w, h = h, riverRot = rot, mark = e.riichi or false,
+        cell = Theme.CellForTile(e.tile, aka, false), x = drawX, y = drawY, w = drawW, h = drawH, riverRot = drawRot,
+        mark = (e.riichi or e.riichiCarry or e.mark) or false,
         dora = badge, dim = hopt.dim, tint = hopt.tint,
         tipTitle = Hand.tileName(e.tile, aka),
         tipLines = lines,
+        meta = { kind = "river", seat = seat, sideways = sideways, riichiDecl = e.riichi == true, riichiCarry = e.riichiCarry == true },
       })
       col = col + 1
     end

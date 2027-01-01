@@ -644,7 +644,11 @@ function Game:doDiscard(seat, tileId)
     st.ippatsu[seat] = false
     st.riichiNew[seat] = false
   end
-  st.discards[seat][#st.discards[seat] + 1] = { tile = tileId, tsumogiri = wasDrawn, riichi = false, called = false }
+  -- If this seat's riichi declaration discard was called by another player,
+  -- the next discard is also placed sideways (riichi continuation marker).
+  local prior = st.discards[seat][#st.discards[seat]]
+  local riichiCarry = prior ~= nil and prior.riichi == true and prior.called == true
+  st.discards[seat][#st.discards[seat] + 1] = { tile = tileId, tsumogiri = wasDrawn, riichi = false, riichiCarry = riichiCarry, called = false }
   st.hasDiscarded[seat] = true
   st.drawnTile = nil
   st.isHaitei = false
