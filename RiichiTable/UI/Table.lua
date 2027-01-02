@@ -44,6 +44,7 @@ local SOUL_CENTER_SCORE = {
   bottom = { 470, 407, 84, 24, 15, false }, top = { 470, 272, 84, 24, 15, false },
   left = { 430, 309, 30, 84, 12, true }, right = { 564, 309, 30, 84, 12, true },
 }
+local SOUL_SCORE_DIGIT_W, SOUL_SCORE_DIGIT_H, SOUL_SCORE_DIGIT_STEP, SOUL_SCORE_DIGIT_MAX = 26, 13, 13, 8
 -- Rivers around the smaller central console: top/bottom 8 per row x 3 rows
 -- (24 discards) in compact 22x30 tiles, leaving the riichi-stick slots clear;
 -- side rivers stay 6 rows x up to 4 sideways columns (24 discards).
@@ -186,8 +187,8 @@ function Table:Build(app)
   end
 
   -- Mahjong Soul-style centre console: winds in the four corners, scores on
-  -- the four sides (left/right vertical digits), round/wall/counters inside
-  -- the supplied centre-info box.
+  -- the four sides (left/right = whole number rotated 90 degrees, read top to
+  -- bottom), round/wall/counters inside the supplied centre-info box.
   self.centerWind = {}
   self.centerScore = {}
   for _, pos in ipairs({"bottom", "right", "top", "left"}) do
@@ -195,7 +196,22 @@ function Table:Build(app)
     self.centerWind[pos] = Theme.Label(view, "", "BOLD", 17, Theme.C.cream, b[1], b[2], b[3], b[4], "CENTER", "MIDDLE")
     local c = SOUL_CENTER_SCORE[pos]
     self.centerScore[pos] = Theme.Label(view, "", "BOLD", c[5], Theme.C.gold, c[1], c[2], c[3], c[4], "CENTER", "MIDDLE")
-    self.centerScore[pos].vertical = c[6]
+  end
+  -- Left/right scores are pre-rotated digit textures rather than FontStrings:
+  -- WoW FontStrings cannot be rotated reliably, and newline-stacked digits
+  -- were clipped to the first glyph in the live client.  Each glyph below is
+  -- the same bold RiichiSans digit turned 90 degrees clockwise; stacking the
+  -- cells top-to-bottom makes the full number read from top to bottom.
+  self.centerScoreDigits = { left = {}, right = {} }
+  for _, pos in ipairs({ "left", "right" }) do
+    self.centerScore[pos]:SetText("")
+    self.centerScore[pos]:Hide()
+    for i = 1, SOUL_SCORE_DIGIT_MAX do
+      local tex = view:CreateTexture(nil, "ARTWORK")
+      tex:SetSize(SOUL_SCORE_DIGIT_W, SOUL_SCORE_DIGIT_H)
+      tex:Hide()
+      self.centerScoreDigits[pos][i] = tex
+    end
   end
   self.roundLabel = Theme.Label(view, "", "BOLD", 20, Theme.C.goldBright, 464, 314, 96, 28, "CENTER", "MIDDLE")
   self.wallLabel = Theme.Label(view, "", "REGULAR", 12, Theme.C.cream, 464, 342, 96, 18, "CENTER", "MIDDLE")
@@ -787,16 +803,37 @@ function Table:Refresh()
     local score = st.scores[seat] or 0
     local cs = self.centerScore[pos]
     local num = tostring(score)
-    if cs.vertical then
-      local parts = {}
-      for ci = 1, #num do parts[#parts + 1] = num:sub(ci, ci) end
-      cs:SetText(table.concat(parts, "\n"))
+    local color
+    if score < 0 then color = Theme.C.red
+    elseif activeSeat then color = Theme.C.goldBright
+    else color = Theme.C.cream end
+    if pos == "left" or pos == "right" then
+      -- Whole score rotated 90 degrees clockwise: each digit texture reads
+      -- from top to bottom, centred vertically/horizontally inside its slot.
+      local box = SOUL_CENTER_SCORE[pos]
+      local digits = self.centerScoreDigits[pos]
+      local total = #num * SOUL_SCORE_DIGIT_STEP
+      local dx = box[1] + math.floor((box[3] - SOUL_SCORE_DIGIT_W) / 2)
+      local dy = box[2] + math.floor((box[4] - total) / 2)
+      for i = 1, SOUL_SCORE_DIGIT_MAX do
+        local tex = digits[i]
+        local ch = num:sub(i, i)
+        if i <= #num and Theme.IsScoreDigitChar(ch) then
+          Theme.SetScoreDigitTexture(tex, ch)
+          tex:ClearAllPoints()
+          tex:SetPoint("TOPLEFT", self.view, "TOPLEFT", dx, -(dy + (i - 1) * SOUL_SCORE_DIGIT_STEP))
+          tex:SetSize(SOUL_SCORE_DIGIT_W, SOUL_SCORE_DIGIT_H)
+          tex:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+          tex:Show()
+        else
+          tex:Hide()
+        end
+      end
+      cs:SetText("")
     else
       cs:SetText(num)
+      cs:SetTextColor(color[1], color[2], color[3], color[4] or 1)
     end
-    if score < 0 then cs:SetTextColor(Theme.C.red[1], Theme.C.red[2], Theme.C.red[3], 1)
-    elseif activeSeat then cs:SetTextColor(Theme.C.goldBright[1], Theme.C.goldBright[2], Theme.C.goldBright[3], 1)
-    else cs:SetTextColor(Theme.C.cream[1], Theme.C.cream[2], Theme.C.cream[3], 1) end
     if pos ~= "bottom" then self:DrawMiniTiles(st, seat, pos, aka, pool, doraTypes) end
   end
 

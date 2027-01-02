@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Build Mahjong Soul-style table pieces from the user-provided table material."""
 import os, colorsys
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'art-source', 'user', 'table')
@@ -59,5 +59,30 @@ def build_sticks():
         v = im.rotate(90, expand=True).resize((41, 160), Image.LANCZOS)
         save_tga(v, outname)
 
+def build_score_digits():
+    """White digit glyphs rotated 90 degrees clockwise for the centre side scores.
+
+    One cell = advance width 26 x line box height 52 before rotation; after
+    clockwise rotation each cell is 52x26 and the glyphs read top-to-bottom
+    when the cells are stacked. The runtime only needs to tint white glyphs
+    with Texture:SetVertexColor, so it works without FontString rotation.
+    """
+    font = ImageFont.truetype(os.path.join(ROOT, 'RiichiTable', 'Media', 'fonts', 'RiichiSans-Bold.ttf'), 42)
+    chars = '0123456789-'
+    cell_w, cell_h = 26, 52
+    cells = []
+    for ch in chars:
+        cell = Image.new('RGBA', (cell_w, cell_h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(cell)
+        d.text((cell_w / 2, cell_h / 2), ch, font=font, fill=(255, 255, 255, 255), anchor='mm')
+        # negative angle in Pillow = clockwise
+        rot = cell.rotate(-90, expand=True, resample=Image.BICUBIC)
+        assert rot.size == (cell_h, cell_w)
+        cells.append(rot)
+    atlas = Image.new('RGBA', (cell_h * len(cells), cell_w), (0, 0, 0, 0))
+    for i, cell in enumerate(cells):
+        atlas.alpha_composite(cell, (i * cell_h, 0))
+    save_tga(atlas, 'score_digits.tga')
+
 if __name__ == '__main__':
-    build_table(); build_dora_panel(); build_dora_slot(); build_sticks()
+    build_table(); build_dora_panel(); build_dora_slot(); build_sticks(); build_score_digits()

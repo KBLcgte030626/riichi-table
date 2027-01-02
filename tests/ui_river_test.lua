@@ -272,13 +272,67 @@ do
   eq(tableUI.centerWind.top:GetText(), "南", "top centre wind is South")
   eq(tableUI.centerWind.left:GetText(), "西", "left centre wind is West")
   eq(tableUI.centerScore.bottom:GetText(), "25000", "bottom centre score")
-  eq(tableUI.centerScore.right:GetText(), "3\n5\n0\n0\n0", "right centre score is vertical digits")
   eq(tableUI.centerScore.top:GetText(), "15000", "top centre score")
-  eq(tableUI.centerScore.left:GetText(), "5\n0\n0\n0", "left centre score is vertical digits")
-  check(tableUI.centerScore.right:GetText():find("\n", 1, true) ~= nil, "right centre score contains line breaks")
   for _, pos in ipairs({"top", "left", "right", "bottom"}) do
     check(not tableUI.pos[pos].wind:IsShown() and not tableUI.pos[pos].score:IsShown(), "old " .. pos .. " panel wind/score are replaced by the centre console")
   end
+  -- Left/right scores are a whole horizontal number rotated 90 degrees; the
+  -- glyphs are stacked top-to-bottom as pre-rotated textures (no FontStrings,
+  -- no newline or custom-field reliance that can clip in the live client).
+  local digitChars = "0123456789-"
+  local function visibleScoreDigits(pos)
+    local out = {}
+    for i, tex in ipairs(tableUI.centerScoreDigits[pos] or {}) do
+      if tex:IsShown() then
+        local rb = tex:Resolve()
+        local coords = tex.coords or { 0, 1, 0, 1 }
+        local idx = math.floor(coords[1] * 11 + 0.5)
+        out[#out + 1] = {
+          char = digitChars:sub(idx + 1, idx + 1), index = i,
+          x = math.floor(rb.left + 0.5), y = math.floor(rb.top + 0.5), w = tex:GetWidth(), h = tex:GetHeight(),
+          texPath = tex.texPath or "", tint = tex.tint or { 1, 1, 1, 1 },
+        }
+      end
+    end
+    return out
+  end
+  local function digitsText(list)
+    local chars = {}
+    for _, d in ipairs(list) do chars[#chars + 1] = d.char end
+    return table.concat(chars)
+  end
+  check(not tableUI.centerScore.left:IsShown() and not tableUI.centerScore.right:IsShown(), "left/right score FontStrings are hidden (no clipped line breaks)")
+  eq(#tableUI.centerScoreDigits.left, 8, "eight rotated digit slots exist for the left score")
+  eq(#tableUI.centerScoreDigits.right, 8, "eight rotated digit slots exist for the right score")
+  local leftDigits, rightDigits = visibleScoreDigits("left"), visibleScoreDigits("right")
+  eq(digitsText(leftDigits), "5000", "left score reads top-to-bottom as 5000")
+  eq(digitsText(rightDigits), "35000", "right score reads top-to-bottom as 35000")
+  eq(#leftDigits, 4, "left score uses four visible glyph cells, extras hidden"); eq(#rightDigits, 5, "right score uses five visible glyph cells, extras hidden")
+  check(leftDigits[4].index == 4 and not tableUI.centerScoreDigits.left[5]:IsShown(), "left score hides unused digit cells after the number")
+  for i, d in ipairs(leftDigits) do
+    check(d.texPath:find("score_digits.tga", 1, true) ~= nil, "left score glyph " .. i .. " uses the rotated digit atlas")
+    eq(d.x, 432, "left score glyph " .. i .. " is centred in the left score box")
+    eq(d.y, 325 + (i - 1) * 13, "left score glyph " .. i .. " stacks top-to-bottom at 13px steps")
+    check(d.w == 26 and d.h == 13, "left score glyph " .. i .. " is 26x13 (horizontal font rotated)")
+    check(math.abs(d.tint[1] - 0.96) < 0.01 and math.abs(d.tint[2] - 0.92) < 0.01, "left score glyph uses cream colour by default")
+  end
+  for i, d in ipairs(rightDigits) do
+    check(d.texPath:find("score_digits.tga", 1, true) ~= nil, "right score glyph " .. i .. " uses the rotated digit atlas")
+    eq(d.x, 566, "right score glyph " .. i .. " is centred in the right score box")
+    eq(d.y, 318 + (i - 1) * 13, "right score glyph " .. i .. " stacks top-to-bottom at 13px steps")
+    check(d.w == 26 and d.h == 13, "right score glyph " .. i .. " is 26x13 (horizontal font rotated)")
+  end
+
+  -- Negative scores use the rotated minus glyph and red tint, then restore.
+  g.state.scores[2] = -2500
+  App:Refresh()
+  local negDigits = visibleScoreDigits("right")
+  eq(digitsText(negDigits), "-2500", "negative right score reads top-to-bottom including the rotated minus")
+  eq(#negDigits, 5, "negative right score uses five glyphs")
+  eq(negDigits[1].char, "-", "minus glyph is first (top) for a negative score")
+  check(math.abs(negDigits[1].tint[1] - 0.93) < 0.01 and negDigits[1].tint[2] < 0.5, "negative score glyphs are red")
+  g.state.scores[2] = 35000
+  App:Refresh()
 
   -- Top-left dora panel: 3 actual indicators + 2 orange unflipped slots.
   local realDora, backDora, sticks = {}, {}, {}
