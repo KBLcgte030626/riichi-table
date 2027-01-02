@@ -3,7 +3,7 @@
 > 在《魔兽世界》里和同一小队 / 团队的队友围一桌，打完整的四人对局日本立直麻将（日麻）。支持 **WoW Forever 1.60.1**，也附带正式服 12.x 的 Interface 声明。
 
 [![License: MIT (code)](https://img.shields.io/badge/license-MIT%20(code)-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.1.14-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.1.15-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
 
 **下载：** [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) · [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) · [问题反馈](https://github.com/KBLcgte030626/riichi-table/issues)
 
@@ -30,7 +30,7 @@
 
 ### 方式二：GitHub Releases
 
-1. 到 [Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) 下载 `RiichiTable-v1.1.14.zip`。
+1. 到 [Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) 下载 `RiichiTable-v1.1.15.zip`。
 2. 解压到客户端的 `Interface/AddOns/` 目录，使最终路径为：
    `.../Interface/AddOns/RiichiTable/RiichiTable.toc`
    （Forever 客户端一般是 `World of Warcraft/_forever_/Interface/AddOns/`）
@@ -57,6 +57,7 @@
 - **轻木出牌音效**：每次有人打出牌（包括电脑牌友）会播放一声轻木点击声，走客户端音效音量；可在「玩法」底部按钮或 `/mj sound` 开关。 1.1.4 起全部音效基础 +3 dB；1.1.5 又单独把出牌木击声再提高 **+3 dB**（相对源录音共 **+6 dB**，实测平均约 −22.3 dB、峰值约 −1.1 dB；仍受客户端音效滑杆控制）。
 - **倒计时最后 3 秒提示音（1.1.8；1.1.9 +6 dB）**：只在**自己的出牌 / 鸣牌决策倒计时**实际截止前最后 3 秒播放：在剩余 3.0 秒、2.0 秒、1.0 秒各响一次（共 3 声），随后的自动摸切 / 跳过或玩家提前操作后停止。以实际截止时间为准（短考 5 秒 + 本次可用长考剩余；长考池用尽则只剩短考 5 秒），所以长考中是在长考剩余最后 3 秒响，不会在短考 5 秒将尽时提前响。1.1.9 把 `countdown_tick.mp3` 提高 **+6 dB**（2.0 倍增益），并以 −0.45 dBFS 为峰值上限限幅防削波（解码实测 RMS 约 −37.1 → −31.4 dBFS，约 +5.7 dB；峰值约 −0.1 dBFS）。走客户端 `SFX` 通道并受总音效开关控制，不受 `/mj voice off` 影响；其他玩家与电脑回合不响。
 - **VOICEVOX 日语鸣牌语音**：吃 / 碰 / 杠 / 立直 / 荣和 / 自摸分别播放 **チー / ポン / カン / リーチ / ロン / ツモ** 的日语喊声；内置 8 种声线（爽朗青年、沉稳青年、少年、凛然女声、优雅女声、幽玄少女、温柔女声、元气童声）。**默认「自动」**：读取每个入座角色的 WoW 种族与性别（`UnitRace` / `UnitSex`，只读队伍 / 团队公开信息）来匹配声线，26 个种族的男 / 女映射见 [docs/VOICES.md](docs/VOICES.md)。读不到时（电脑牌友、观察者不在队伍、离线、未知新种族或受限秘密值）回退到按座位轮换：东家玄野、南家めたん、西家朱司、北家そら；也可 `/mj voice ensemble`、`/mj voice 1～8` 或 `/mj voice off` 覆盖。语音是 VOICEVOX 原创合成，**不是暴雪官方配音，也不含任何 WoW 原版语音**。 1.1.4 起全部 48 条语音在生成时统一增加 **+3 dB** 基础增益并做软峰值限制，整体基础音量略提高；`/mj voice test` 可试听。
+- **中央分数统一字号与六位分数（1.1.15）**：四家中央分数统一为 **18px 粗体**：上下横排 FontString 字号 18；左右旋转字形显示为 22×11、从上到下步距 11px（与 18px 横排字高匹配，原来的 26×13 约 21px 偏大已修正），左家 x434、右家 x568。**六位分数完全支持**：正六位（如 123456 / 654321 / 987654 / 250000）在四个座位都完整显示；负六位（-123456，负号+6位共 7 个字形，77px）也放得下，负号在最上方并染红。左右各保留 8 个字形槽。
 - **中央上/下家分数旋转竖读（1.1.14）**：中央控制台左侧（上家）与右侧（下家）的整串分数顺时针旋转 90°，按横置字体从上往下读；改用预渲染的 `score_digits.tga` 白色数字图集逐位着色 / 定位，不再依赖 FontString 换行堆叠和自定义字段（真机曾只显示首位“2”）。支持负数（旋转的“-”在最上）、红色负分、当前行动者金色、普通米白；上下家横排分数保持不变。
 - **立直宣言牌横摆（1.1.13）**：立直打出的宣言牌在牌河里横放——自己/对家的上下牌河由 22×30 竖牌转成 28×21 横牌（下家顺时针、对家逆时针使用 `tiles_river.tga` 牌库），上家/下家的左右牌河由 37×28 横牌转成 28×37 竖牌，均居中于原牌河槽位并避开立直棒槽；tooltip 标「立直宣言牌」。如果这张宣言牌被其他玩家吃 / 碰 / 杠（`called`），立直者**下一张舍牌也横摆**（`riichiCarry`，tooltip「立直宣言牌（被鸣后的下一张，横摆）」）；再下一张恢复正常，宣言牌未被鸣则下一张也不横摆。横摆只改朝向，不改变牌河读取顺序、悬停高亮、赤 / 宝牌角标或点数。
 - **牌桌素材与雀魂式布局（1.1.12）**：使用你提供的绿色牌桌素材（`table_soul.tga` 由 `riichi_table_clean.png` 缩放居中铺陈），旧版纯色底、覆盖式中央面板与大块选手信息框已替换。左上角为宝牌指示牌面板：5 个 3:4 槽位，真实翻开的指示牌自动填入（最多 5 张），未翻开的杠宝牌槽显示橙色牌背；下方是 100 点本场棒与 1000 点供托棒图标及 ×数量。中央控制台显示四家座风（庄家红、当前行动者金色高亮）、四家分数（上下横排、左右竖排数字）、当前局数、余牌、本场与供托。立直时在对应座位的牌河侧槽位摆出 1000 点立直棒并加金色底光（上/下家竖放、对家/自己横放），流局留下的供托棒叠放在下方槽位，数量与 `riichiSticks` 一致。牌河围绕新控制台收拢：上下 22×30 每行 8 张、最多 3 行 24 张；左右仍为 37×28 横放、每列 6 张、最多 4 列 24 张，全部避开立直棒槽位。上/下家横放手牌、对家与两侧副露不换行、听牌面板与悬停提示保持原有功能。
@@ -97,6 +98,7 @@
 | ![雀魂式牌桌与立直棒](docs/preview-soul-table.png) 绿色牌桌素材、左上宝牌指示、中央座风点数，立直棒摆在桌面 | ![对手手牌与副露新布局](docs/preview-opponent-hands.png) 上家 / 下家横放单列手牌，对家副露统一在牌河侧单行 |
 | ![混合听牌悬停预览](docs/preview-tenpai-hover-mixed.png) 无役 1m 过滤，只留断幺九 4m |
 | ![立直宣言牌横摆](docs/preview-riichi-sideways.png) 立直宣言牌横摆；被鸣后下一张舍牌也横摆 | |
+| ![六位分数](docs/preview-score-six.png) 六位分数四家完整显示：123456 / 987654 / 250000 / 654321 | |
 | ![流局满贯结算](docs/preview-nagashi.png) 流局满贯单人成立：满贯清偿替代听牌料 | ![多家流局满贯](docs/preview-nagashi-multi.png) 庄家与闲家同时流满：分别清算相抵 |
 
 ## 当前状态与已知限制

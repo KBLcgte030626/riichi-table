@@ -41,10 +41,14 @@ local SOUL_CENTER_WIND = {
   top = { 566, 272, 26, 26 }, left = { 432, 272, 26, 26 },
 }
 local SOUL_CENTER_SCORE = {
-  bottom = { 470, 407, 84, 24, 15, false }, top = { 470, 272, 84, 24, 15, false },
-  left = { 430, 309, 30, 84, 12, true }, right = { 564, 309, 30, 84, 12, true },
+  bottom = { 470, 407, 84, 24, 18, false }, top = { 470, 272, 84, 24, 18, false },
+  left = { 430, 309, 30, 84, 18, true }, right = { 564, 309, 30, 84, 18, true },
 }
-local SOUL_SCORE_DIGIT_W, SOUL_SCORE_DIGIT_H, SOUL_SCORE_DIGIT_STEP, SOUL_SCORE_DIGIT_MAX = 26, 13, 13, 8
+-- Rotated digit cells are generated from 42px bold text and displayed at 22x11:
+-- 11/26 = 22/52 = 0.423, i.e. the same 18px font size as the horizontal
+-- top/bottom FontString scores. 7 glyphs (e.g. -100000 or 1000000) occupy 77px
+-- inside the 84px tall side boxes; 8 slots are available.
+local SOUL_SCORE_DIGIT_W, SOUL_SCORE_DIGIT_H, SOUL_SCORE_DIGIT_STEP, SOUL_SCORE_DIGIT_MAX = 22, 11, 11, 8
 -- Rivers around the smaller central console: top/bottom 8 per row x 3 rows
 -- (24 discards) in compact 22x30 tiles, leaving the riichi-stick slots clear;
 -- side rivers stay 6 rows x up to 4 sideways columns (24 discards).

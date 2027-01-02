@@ -273,6 +273,8 @@ do
   eq(tableUI.centerWind.left:GetText(), "西", "left centre wind is West")
   eq(tableUI.centerScore.bottom:GetText(), "25000", "bottom centre score")
   eq(tableUI.centerScore.top:GetText(), "15000", "top centre score")
+  eq(tableUI.centerScore.bottom.fontSize, 18, "bottom centre score uses the unified 18px font")
+  eq(tableUI.centerScore.top.fontSize, 18, "top centre score uses the unified 18px font")
   for _, pos in ipairs({"top", "left", "right", "bottom"}) do
     check(not tableUI.pos[pos].wind:IsShown() and not tableUI.pos[pos].score:IsShown(), "old " .. pos .. " panel wind/score are replaced by the centre console")
   end
@@ -311,16 +313,16 @@ do
   check(leftDigits[4].index == 4 and not tableUI.centerScoreDigits.left[5]:IsShown(), "left score hides unused digit cells after the number")
   for i, d in ipairs(leftDigits) do
     check(d.texPath:find("score_digits.tga", 1, true) ~= nil, "left score glyph " .. i .. " uses the rotated digit atlas")
-    eq(d.x, 432, "left score glyph " .. i .. " is centred in the left score box")
-    eq(d.y, 325 + (i - 1) * 13, "left score glyph " .. i .. " stacks top-to-bottom at 13px steps")
-    check(d.w == 26 and d.h == 13, "left score glyph " .. i .. " is 26x13 (horizontal font rotated)")
+    eq(d.x, 434, "left score glyph " .. i .. " is centred in the left score box")
+    eq(d.y, 329 + (i - 1) * 11, "left score glyph " .. i .. " stacks top-to-bottom at 11px steps")
+    check(d.w == 22 and d.h == 11, "left score glyph " .. i .. " is 22x11 (same 18px font, rotated)")
     check(math.abs(d.tint[1] - 0.96) < 0.01 and math.abs(d.tint[2] - 0.92) < 0.01, "left score glyph uses cream colour by default")
   end
   for i, d in ipairs(rightDigits) do
     check(d.texPath:find("score_digits.tga", 1, true) ~= nil, "right score glyph " .. i .. " uses the rotated digit atlas")
-    eq(d.x, 566, "right score glyph " .. i .. " is centred in the right score box")
-    eq(d.y, 318 + (i - 1) * 13, "right score glyph " .. i .. " stacks top-to-bottom at 13px steps")
-    check(d.w == 26 and d.h == 13, "right score glyph " .. i .. " is 26x13 (horizontal font rotated)")
+    eq(d.x, 568, "right score glyph " .. i .. " is centred in the right score box")
+    eq(d.y, 323 + (i - 1) * 11, "right score glyph " .. i .. " stacks top-to-bottom at 11px steps")
+    check(d.w == 22 and d.h == 11, "right score glyph " .. i .. " is 22x11 (same 18px font, rotated)")
   end
 
   -- Negative scores use the rotated minus glyph and red tint, then restore.
@@ -332,6 +334,39 @@ do
   eq(negDigits[1].char, "-", "minus glyph is first (top) for a negative score")
   check(math.abs(negDigits[1].tint[1] - 0.93) < 0.01 and negDigits[1].tint[2] < 0.5, "negative score glyphs are red")
   g.state.scores[2] = 35000
+  App:Refresh()
+
+  -- Six-digit scores fit on all four seats; side boxes stay within their 84px height.
+  g.state.scores = { 123456, 987654, 250000, 654321 }
+  App:Refresh()
+  eq(tableUI.centerScore.bottom:GetText(), "123456", "six-digit bottom score is not clipped")
+  eq(tableUI.centerScore.top:GetText(), "250000", "six-digit top score is not clipped")
+  local left6, right6 = visibleScoreDigits("left"), visibleScoreDigits("right")
+  eq(digitsText(left6), "654321", "six-digit left score reads top-to-bottom")
+  eq(digitsText(right6), "987654", "six-digit right score reads top-to-bottom")
+  eq(#left6, 6, "six-digit left score uses six glyphs"); eq(#right6, 6, "six-digit right score uses six glyphs")
+  for i, d in ipairs(left6) do
+    eq(d.x, 434, "six-digit left glyph " .. i .. " is horizontally centred")
+    eq(d.y, 318 + (i - 1) * 11, "six-digit left glyph " .. i .. " stacks top-to-bottom at 11px steps")
+    check(d.w == 22 and d.h == 11 and d.y + d.h <= 393, "six-digit left glyph " .. i .. " stays inside the side score box")
+  end
+  for i, d in ipairs(right6) do
+    eq(d.x, 568, "six-digit right glyph " .. i .. " is horizontally centred")
+    eq(d.y, 318 + (i - 1) * 11, "six-digit right glyph " .. i .. " stacks top-to-bottom at 11px steps")
+    check(d.w == 22 and d.h == 11 and d.y + d.h <= 393, "six-digit right glyph " .. i .. " stays inside the side score box")
+  end
+  check(not tableUI.centerScoreDigits.left[7]:IsShown() and not tableUI.centerScoreDigits.right[7]:IsShown(), "unused eighth/ninth slots stay hidden for six-digit scores")
+  UI:Capture("score_six")
+
+  -- Negative six-digit score uses seven glyphs and still fits the 84px side box.
+  g.state.scores[2] = -123456
+  App:Refresh()
+  local neg6 = visibleScoreDigits("right")
+  eq(digitsText(neg6), "-123456", "negative six-digit right score reads top-to-bottom")
+  eq(#neg6, 7, "negative six-digit score uses seven glyphs (minus + six digits)")
+  eq(neg6[1].y, 312, "negative six-digit score starts at y312 inside the box")
+  check(neg6[7].y + neg6[7].h <= 393, "negative six-digit score bottom stays inside the score box")
+  g.state.scores = { 25000, 35000, 15000, 5000 }
   App:Refresh()
 
   -- Top-left dora panel: 3 actual indicators + 2 orange unflipped slots.
