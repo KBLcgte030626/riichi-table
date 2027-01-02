@@ -1,4 +1,4 @@
-# CurseForge submission sheet — Riichi Table 1.1.15
+# CurseForge submission sheet — Riichi Table 1.1.16
 
 CurseForge requires **English** for project names and descriptions. Paste the English text below into the project setup form. The Chinese explanations on this page are for you only and are placed after the copy-paste blocks.
 
@@ -18,7 +18,7 @@ CurseForge requires **English** for project names and descriptions. Paste the En
 | Logo | `docs/curseforge-logo.png` (512×512) |
 | Game versions on first file | **WoW Forever 1.60.1** (required); optionally the Retail 12.x versions listed in the TOC. Do not select Classic / Wrath / Titan versions. |
 | Release type | Release |
-| File to upload | `RiichiTable-v1.1.15.zip` from the GitHub Release |
+| File to upload | `RiichiTable-v1.1.16.zip` from the GitHub Release |
 | Source / GitHub | `https://github.com/<your-GitHub-username>/riichi-table` |
 
 ### Screenshots to upload
@@ -46,6 +46,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 19. `docs/preview-soul-table.png` — the supplied green table art with top-left dora panel (3 visible indicators + 2 orange unflipped slots, honba/riichi counters), centre console showing four winds/scores/round/remaining wall, and 1000-point riichi sticks in the left/right/bottom seat slots with carried-stick pile (simulated UI render, not an in-game screenshot)
 20. `docs/preview-riichi-sideways.png` — riichi declaration tiles turned sideways in all four rivers plus the next-discard carry tile after a called declaration (simulated UI render, not an in-game screenshot)
 21. `docs/preview-score-six.png` — six-digit centre scores rendered on all four seats (123456, 987654, 250000, 654321) with unified 18px typography (simulated UI render, not an in-game screenshot)
+22. `docs/preview-online-paused.png` — host-paused online table: top-right button switched to gold 恢复, paused hint, action dock hidden (simulated UI render, not an in-game screenshot)
 
 ---
 
@@ -55,7 +56,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 **Riichi Table** is a complete four-player Japanese riichi mahjong addon for *World of Warcraft*. Gather friends from the same party or raid around a private table, or practise solo against three computer opponents. Everything runs inside the addon using native WoW addon messages — there is no external server, account or library dependency.
 
-> **Status:** 1.1.15 unifies the centre-console score typography at 18px (bottom/top FontStrings and rotated left/right glyphs) and verifies six-digit scores, including negative six-digit scores, fit all four seats. Riichi Table 1.1.15 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment; 10,299 assertions across 20 suites). Live-client verification on WoW Forever 1.60.1 is ongoing: 1.1.1 fixed timer/layout feedback, 1.1.2 made side-river tiles sideways, 1.1.3 starts rivers at the table centre and adds own-hand hover highlighting, 1.1.4 raised all sound effects by +3 dB, 1.1.5 adds a further +3 dB to the wood discard click alone (total +6 dB; calls stay at +3 dB), 1.1.6 adds automatic riichi tsumogiri on timeout, wait/han hover previews, a lower-right tenpai wait panel, and local-practice minimize auto-pause, 1.1.7 adds Tenhou-style nagashi mangan with full result-screen settlement, 1.1.8 fixes forced riichi auto-tsumogiri to act immediately when no tsumo/ankan choice exists, adds the final-3-second countdown tick, and shows the countdown only on your own turn/claim, and 1.1.9 raises the countdown tick by +6 dB and fixes river reading order so every seat reads its own river left-to-right (left neighbour top-to-bottom, top player mirrored). 1.1.10 replaces the plain-text tenpai hand-hover tooltip with a rich card showing actual wait tile faces and each wait's ron/tsumo han in one or two rows; opponent hands are now one-line sideways rows for side seats and all melds sit in single river-side lines without wrapping. Real-client rendering / timing / audio levels should still be confirmed; please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
+> **Status:** 1.1.16 adds a host-only online pause/resume button: pressing 暂停 freezes every client (AI, timeouts, clocks, action dock and clicks), flips to 恢复, and resuming shifts all deadlines/display timers by the paused duration without consuming consideration time. Guest, local-practice and host-takeover paths are covered. Riichi Table 1.1.16 has been tested extensively offline (rules engine, network simulation, and the real UI code running in a mocked WoW API environment; 10,447 assertions across 21 suites). Live-client verification on WoW Forever 1.60.1 is ongoing: 1.1.1 fixed timer/layout feedback, 1.1.2 made side-river tiles sideways, 1.1.3 starts rivers at the table centre and adds own-hand hover highlighting, 1.1.4 raised all sound effects by +3 dB, 1.1.5 adds a further +3 dB to the wood discard click alone (total +6 dB; calls stay at +3 dB), 1.1.6 adds automatic riichi tsumogiri on timeout, wait/han hover previews, a lower-right tenpai wait panel, and local-practice minimize auto-pause, 1.1.7 adds Tenhou-style nagashi mangan with full result-screen settlement, 1.1.8 fixes forced riichi auto-tsumogiri to act immediately when no tsumo/ankan choice exists, adds the final-3-second countdown tick, and shows the countdown only on your own turn/claim, and 1.1.9 raises the countdown tick by +6 dB and fixes river reading order so every seat reads its own river left-to-right (left neighbour top-to-bottom, top player mirrored). 1.1.10 replaces the plain-text tenpai hand-hover tooltip with a rich card showing actual wait tile faces and each wait's ron/tsumo han in one or two rows; opponent hands are now one-line sideways rows for side seats and all melds sit in single river-side lines without wrapping. Real-client rendering / timing / audio levels should still be confirmed; please report any issues on GitHub. The screenshots on this page are offline UI renders, not in-game captures.
 
 ## Features
 
@@ -85,7 +86,7 @@ All preview PNGs are **simulated UI renders produced offline by the addon's own 
 
 ## Installation
 
-1. Download `RiichiTable-v1.1.15.zip` from the **Files** tab.
+1. Download `RiichiTable-v1.1.16.zip` from the **Files** tab.
 2. Extract it into your WoW client's `Interface/AddOns/` folder so that the resulting path is:
    `<World of Warcraft>/_forever_/Interface/AddOns/RiichiTable/RiichiTable.toc`
    (For a Retail 12.x client use that client's `Interface/AddOns/` folder.)
@@ -152,7 +153,12 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 
 ---
 
-## 3. Changelog for versions 1.1.15 / 1.1.14 / 1.1.13 / 1.1.12 / 1.1.11 / 1.1.10
+## 3. Changelog for versions 1.1.16 / 1.1.15 / 1.1.14 / 1.1.13 / 1.1.12 / 1.1.11 / 1.1.10
+
+### 1.1.16
+
+- **Host-only online global pause:** a top-right 暂停 (host) button toggles to 恢复. Host PauseGame freezes scheduler timeouts/AI/auto-advance/claim windows and blocks actions; guests receive P/heartbeat pause state, cannot see or invoke the button, and see the paused prompt. Resume shifts all host/client deadlines and Table display clocks by the paused duration, preserving the remaining short/long consideration seconds; paused host takeover rebuilds a frozen scheduler and sends a reset clock flag on resume.
+- **Tests/docs:** new `ui_online_pause_test.lua` (68 assertions), `network_tests.lua` 438 (+80); full matrix **21 suites, 10,447 assertions**. Added `docs/preview-online-paused.png`; updated README/public mirror, CI test list, RULES §25 and this sheet.
 
 ### 1.1.15
 
@@ -296,6 +302,7 @@ For **WoW Forever 1.60.1**, choose the **WoW Forever 1.60.1** file / game versio
 - 不要直接使用 WoW 客户端原声、角色台词、游戏音乐或模仿特定 WoW 配音演员；本版语音是 VOICEVOX 合成，不是 WoW 原版，也不是暴雪官方种族配音。
 - VOICEVOX 的要求是**保留署名**：项目说明/README/在线 Credits 必须出现 `VOICEVOX:玄野武宏`、`VOICEVOX:雀松朱司`、`VOICEVOX:白上虎太郎`、`VOICEVOX:四国めたん`、`VOICEVOX:九州そら`、`VOICEVOX:中国うさぎ`、`VOICEVOX:東北ずん子`、`VOICEVOX:ずんだもん`；不署名商用在部分条款下需另行付费/申请。`Media/Sounds/VOICE_CREDITS.txt` 与 `VOICEVOX_MODEL_TERMS.txt` 必须随 zip 分发。
 - VirVox（玄野武宏、雀松朱司、白上虎太郎）与ずん子PJ（四国めたん、九州そら、中国うさぎ、東北ずん子、ずんだもん）允许商用/非商用但各有禁止用途（政治/宗教、虚假信息、侵权、名誉损害等）；本项目为免费非政治麻将插件，不要拿语音去制作政治/虚假/侵权内容。青山龍星因商业/事业主事前申请条件未纳入。
+- 1.1.16 更新：多人对局房主专属「暂停」按钮，点击后全局暂停所有客户端（AI、超时、自动摸切、自动切局、计时、操作台与手牌点击），按钮自动切换为「恢复」；再次点击恢复并按暂停时长顺延所有截止时间与显示计时（不消耗短考/长考）。客人无按钮、仅显示等待恢复；房主掉线时新宿主继承暂停并在恢复时重置各家显示计时；本地练习不显示该按钮。新增 ui_online_pause_test 68项，network_tests 438项，全套21套10,447项通过。
 - 1.1.15 更新：四家中央分数统一为18px粗体（上下 FontString 18；左右旋转字形22×11、步距11px，左x434/右x568），修正左右偏大问题；验证六位正分与负六位（-123456，7个字形77px）在四家都完整显示，负号旋转居首并染红。ui_river_test 378项，全套20套10,299项通过。
 - 1.1.14 更新：中央控制台左右两家（上家/下家）的整串分数改为预旋转数字图集 `score_digits.tga`，顺时针横置、从上往下读，支持负号/负分红/行动金/普通米白；不再使用 FontString 换行或自定义字段，修复真机只显示首位“2”的问题。ui_river_test 329项，全套20套10,250项通过。
 - 1.1.13 更新：立直宣言牌横摆——上下牌河变 28×21 横牌、左右牌河变 28×37 竖牌，居中并避开立直棒槽；若宣言牌被吃/碰/杠，立直者下一张舍牌也横摆（riichiCarry），再下一张恢复；tooltip 注明宣言牌/被鸣后下一张。新增 preview-riichi-sideways.png，game_tests 4,843 项、ui_river_test 280 项，全套 20 套 10,201 项通过。

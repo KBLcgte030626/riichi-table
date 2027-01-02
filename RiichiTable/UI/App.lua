@@ -197,6 +197,8 @@ function App:OnNotify(kind, text)
   elseif kind == "need_group" then msg = "请先加入队伍或团队，再创建房间；也可以使用单机练习。"
   elseif kind == "need_four" then msg = "至少需要 4 名玩家入座才能开始游戏；人少时房主可在大厅开启「机器人补位」。"
   elseif kind == "room_full" then msg = "房间已满 4 人。"
+  elseif kind == "game_paused" then msg = "对局已暂停，等待房主恢复。"
+  elseif kind == "game_resumed" then msg = "对局已恢复，继续出牌。"
   end
   if msg then self:AddChat(msg) end
 end
@@ -623,6 +625,7 @@ function App:Refresh()
   if not self.root:IsShown() then return end
   local ses = self.session
   if not ses then return end
+  self:ConsumeGameResumeDelta()
   if not self.lobby then return end
   local room = ses.room
   if self.exitShown and not room then
@@ -953,12 +956,38 @@ function App:OnEvent(event, ...)
   end
 end
 
+-- Shift the table's own display ThinkClock once when an online global pause ends.
+-- Session stores the host-supplied pause duration (or local elapsed for heartbeat).
+function App:ConsumeGameResumeDelta()
+  local ses = self.session
+  if not ses then return end
+  local delta = tonumber(ses.lastGameResumeDelta) or 0
+  local resetClock = ses.lastGameClockReset == true
+  if ses.lastGameResumeDelta == nil and not resetClock then return end
+  ses.lastGameResumeDelta = nil
+  ses.lastGameClockReset = nil
+  if resetClock then
+    if self.table and self.table.ResetThinkClock then self.table:ResetThinkClock() end
+  elseif delta > 0 and self.table and self.table.ShiftThinkClock then
+    self.table:ShiftThinkClock(delta)
+  end
+end
+
 function App:OnTick()
   if not self.session then return end
   if self.session.IsPracticePaused and self.session:IsPracticePaused() then return end
   local now = self:Now()
   if self.comm then pcall(self.comm.OnUpdate, self.comm, now) end
   pcall(self.session.OnTick, self.session, now)
+  self:ConsumeGameResumeDelta()
+  if self.session.IsGamePaused and self.session:IsGamePaused() then
+    -- Frozen globally: network/heartbeats/takeover continue above, but the local
+    -- ThinkClock and countdown must not advance or consume long-consideration time.
+    if self.root and self.root:IsShown() and self.table and self.table.view and self.table.view:IsShown() then
+      self.table:UpdateClock(now)
+    end
+    return
+  end
   if self.table and self.table.view then self.table:ObserveDecision(now) end
   if self.root and self.root:IsShown() and self.table and self.table.view and self.table.view:IsShown() then
     self.table:UpdateClock(now)

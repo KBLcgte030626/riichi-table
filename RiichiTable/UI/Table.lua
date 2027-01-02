@@ -317,6 +317,18 @@ function Table:Build(app)
 
   self.pool = Widgets.TilePool(view, 6, 240)
 
+  -- Online global pause/resume button (host only; refreshed every table
+  -- refresh). Sits in the free top-right corner above the right nameplate.
+  self.pauseBtn = Widgets.Button({
+    parent = view, x = 906, y = 68, w = 92, h = 34, text = "暂停", style = "green", size = 15, font = "BOLD",
+    name = "RiichiTablePauseButton",
+    tip = "暂停对局",
+    tipLines = { "仅房主可操作", "点击后所有玩家立即暂停行动与计时", "按钮会自动变为「恢复」" },
+    onClick = function() self:OnPauseButton() end,
+  })
+  self.pauseBtn:SetFrameLevel(45)
+  self.pauseBtn:Hide()
+
   -- Rich tenpai hover card. It is a mouse-transparent overlay above the table:
   -- each wait gets its actual tile face, followed by ron and tsumo han labels.
   local hoverCard = CreateFrame("Frame", nil, view)
@@ -371,6 +383,14 @@ end
 function Table:Hide()
   if self.view then self.view:Hide() end
   self.riichiMode = false
+end
+
+function Table:OnPauseButton()
+  local ses = self.session
+  if not ses or not ses.ToggleGamePause then return end
+  local ok = ses:ToggleGamePause(self.app:Now())
+  if not ok then return end
+  self:Refresh()
 end
 
 function Table:ResetInteraction()
@@ -643,7 +663,7 @@ function Table:SeatSubText(st, seat, absolute)
   if (room.localPractice and seat ~= 1) or (ses.IsBotSeat and ses:IsBotSeat(seat)) then parts[#parts + 1] = "电脑"
   elseif ses.autoSeats and ses.autoSeats[seat] then parts[#parts + 1] = "托管" end
   if (st.riichi[seat] or 0) > 0 then parts[#parts + 1] = st.riichi[seat] == 2 and "两立直" or "立直" end
-  if st.phase == "discard" and st.turnSeat == seat then parts[#parts + 1] = "行动中" end
+  if st.phase == "discard" and st.turnSeat == seat and not (self.session and self.session.IsGamePaused and self.session:IsGamePaused()) then parts[#parts + 1] = "行动中" end
   -- Never label other seats as "响应中": knowing somebody is considering a call
   -- would leak hand information. Only the public discarder is marked.
   if st.phase == "claim" and st.pending and st.pending.from == seat then parts[#parts + 1] = "出牌" end
@@ -762,6 +782,8 @@ function Table:Refresh()
   local base = mySeat or 1
   local posSeat = { bottom = base, right = relSeat(base, 1), top = relSeat(base, 2), left = relSeat(base, 3) }
   self.seatByPos = posSeat
+  local paused = ses.IsGamePaused and ses:IsGamePaused() or false
+  if paused then self.riichiMode = false end
   -- Validate a retained hover target against our current concealed hand; clear
   -- stale highlights when the tile was discarded, the hand ended or we left.
   local hoverType = self.hoverType
@@ -778,6 +800,25 @@ function Table:Refresh()
   local doraTypes = buildDoraTypes(st.doraIndicators)
   local pool = self.pool
   pool:Begin()
+
+  -- Host-only online pause button: 暂停 -> 恢复, hidden for guests, local
+  -- practice, lobby and the result/hand-end phases (the result modal covers
+  -- the table there).
+  if self.pauseBtn then
+    local canPause = ses.CanToggleGamePause and ses:CanToggleGamePause() or false
+    if canPause then
+      Widgets.SetButton(self.pauseBtn, paused and "恢复" or "暂停", true, paused and "gold" or "green")
+      self.pauseBtn.tip = paused and "恢复对局" or "暂停对局"
+      if paused then
+        self.pauseBtn.tipLines = { "仅房主可操作", "点击后所有玩家继续对局并恢复计时", "按钮会自动变回「暂停」" }
+      else
+        self.pauseBtn.tipLines = { "仅房主可操作", "点击后所有玩家立即暂停行动与计时", "按钮会自动变为「恢复」" }
+      end
+      self.pauseBtn:Show()
+    else
+      self.pauseBtn:Hide()
+    end
+  end
 
   -- Centre console: round / remaining wall / honba & riichi counters, with the
   -- four seat winds and scores filled in the supplied table-art slots below.
@@ -796,7 +837,7 @@ function Table:Refresh()
     info.sub:SetText(self:SeatSubText(st, seat, true))
     local cw = self.centerWind[pos]
     cw:SetText(NS.WINDS[windIdx])
-    local activeSeat = (st.phase == "discard" and st.turnSeat == seat)
+    local activeSeat = (not paused and st.phase == "discard" and st.turnSeat == seat)
     if windIdx == 1 then
       cw:SetTextColor(1.0, 0.42, 0.34, 1)
     elseif activeSeat then
@@ -982,7 +1023,7 @@ function Table:Refresh()
   end
 
   -- Interaction state
-  local allowed = mySeat and ses.game:getActions(mySeat) or {}
+  local allowed = (not paused and mySeat) and ses.game:getActions(mySeat) or {}
   local discardSet, riichiSet, riichiList, tsumoAction, kyuushuAction, ankanList, kakanList = {}, {}, {}, nil, nil, {}, {}
   local claimActions, hasPass = {}, false
   for i = 1, #allowed do
@@ -1171,7 +1212,10 @@ function Table:Refresh()
 
   -- Action bar and prompts
   local claimOptions = {}
-  if st.phase == "discard" and mySeat and st.turnSeat == mySeat then
+  if paused then
+    promptText = "对局已暂停"
+    hintBase = ses:IsHost() and "已暂停 · 点击「恢复」继续对局" or "已暂停 · 等待房主恢复"
+  elseif st.phase == "discard" and mySeat and st.turnSeat == mySeat then
     if tsumoAction then specs[#specs + 1] = { text = "自摸", style = "gold", action = tsumoAction } end
     if kyuushuAction then specs[#specs + 1] = { text = "九种九牌", style = "green", action = kyuushuAction } end
     if #riichiList > 0 then
@@ -1275,7 +1319,7 @@ function Table:Refresh()
   else
     promptText = ""; hintBase = ""
   end
-  if not mySeat then
+  if not mySeat and not paused then
     promptText = "观战中 · 仅显示公开信息"
     hintBase = "观战"
   end
@@ -1506,6 +1550,7 @@ end
 function Table:ObserveDecision(now)
   local ses = self.session
   if not ses or not ses.game or not ses.room then return end
+  if ses.IsGamePaused and ses:IsGamePaused() then return end
   local st = ses.game.state
   local mySeat = ses.mySeat
   now = tonumber(now) or self.app:Now()
@@ -1566,6 +1611,13 @@ end
 
 function Table:UpdateClock(now)
   if not self.view or not self.view:IsShown() then return end
+  local ses = self.session
+  if ses and ses.IsGamePaused and ses:IsGamePaused() then
+    self.hintLabel:SetText(self.hintBase ~= "" and self.hintBase or "对局已暂停")
+    self.hintLabel:SetTextColor(Theme.C.goldBright[1], Theme.C.goldBright[2], Theme.C.goldBright[3], 1)
+    if self.dockTimerLabel then self.dockTimerLabel:Hide() end
+    return
+  end
   local text, phase = self:ThinkClockText(now)
   local hint = self.hintBase or ""
   if text then hint = (hint ~= "" and (hint .. " · " .. text) or text) end

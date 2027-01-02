@@ -1,6 +1,6 @@
-# 规则、随机种子与界面（1.1.15）
+# 规则、随机种子与界面（1.1.16）
 
-本文记录 1.1.15 实际实现的规则与边界，便于玩家与联机队友核对。插件内的「玩法」与「役种一览」是玩家向说明；如本文与代码测试不一致，以测试与代码实际行为为准，并欢迎反馈。
+本文记录 1.1.16 实际实现的规则与边界，便于玩家与联机队友核对。插件内的「玩法」与「役种一览」是玩家向说明；如本文与代码测试不一致，以测试与代码实际行为为准，并欢迎反馈。
 
 ## 1. 牌谱种子与发牌随机性
 
@@ -167,7 +167,7 @@
 
 - **需求与实现**：1.1.6 的手牌悬停听牌提示原本只用原生 GameTooltip 的纯文字行（`打出后听：…` / `荣和番数：…` / `自摸番数：…`）。1.1.10 在真正会听牌的悬停场景改为 `Table:DrawHoverPreview` 绘制的“听牌预览”图形卡：深绿底、细金边、标题 / 可胡种数 / 指示 / 说明文字均为 FontString；每个等待牌面加到独立的 `hoverPool`（48×64，位于卡片上方），其下两行分别显示荣和与自摸番数。最多 13 种等待自动单行或两行排布；全部坐标仍使用 1024×704 逻辑坐标系，并跟随界面缩放。卡片 `EnableMouse(false)`，不会挡鼠标或误触手牌 / 操作台。
 - **交互边界**：只有悬停在可打出或立直模式下可立直、且 `getDiscardWaitInfo` 返回至少一种等待的手牌上才显示；`Widgets.TilePool` 在 `OnEnter` 刷新后看到 `waitPreview` 标记就跳过 `Widgets.ShowTip` 并隐藏 GameTooltip。普通非听牌、不可立直手牌、右下等待面板与其他牌仍走原提示。数据中的旧 `tipLines` 仍保留给非图形路径与测试；`Table.hoverPreview` 记录当前卡片内容。
-- **验证与预览**：增加 `docs/preview-tenpai-hover.png`（双面听：五索 / 八索，各荣和 4番 / 自摸 5番）与 `docs/preview-tenpai-hover-many.png`（国士十三面两行 7+6）；全部 20 个测试文件 **10,299 项断言通过，0 失败**（1.1.15：`ui_river_test.lua` 378 项；`game_tests.lua` 4,843 项保持通过）。
+- **验证与预览**：增加 `docs/preview-tenpai-hover.png`（双面听：五索 / 八索，各荣和 4番 / 自摸 5番）与 `docs/preview-tenpai-hover-many.png`（国士十三面两行 7+6）；全部 21 个测试文件 **10,447 项断言通过，0 失败**（1.1.16：`network_tests.lua` 438 项、`ui_online_pause_test.lua` 68 项；其余套件保持通过）。
 
 ## 19. 对手手牌与副露布局（1.1.10）
 
@@ -215,3 +215,16 @@
 - **位置**：左右字形水平居中于分数格：左家 x = 430 + floor((30−22)/2) = **434**，右家 x = 564 + 4 = **568**；竖向 `startY = 309 + floor((84 − n×11)/2)`：4位=329、5位=323、6位=318、7位（负六位）=312；每片高11、步距11，末片底部 = startY + n×11 ≤ 393（分数格底），均不越界。`centerScoreDigits.left/right` 各 8 个槽。
 - **六位及负六位**：六位正整数高 6×11=66px（如 123456 / 250000 / 654321 / 987654），上下 FontString 在宽84的框内也完整容纳（18px 下 6 位数字约64px、负六位约70px）；负六位 `-123456` 左右侧用 7 个字形（含旋转负号在最上）共77px，起点 y312、底部389，仍在分数格内；负分整串染 `Theme.C.red`。测试见 `tests/ui_river_test.lua` 的 `score_six` 捕获与断言。
 - **验证**：`tests/ui_river_test.lua` 378 项通过（+49：18px 上下字号、22×11/11px 步距新坐标、六位分数四家完整读取与边界、负六位7字形与 y312..393 边界）；全量 20 套 10,299 项通过，0 失败。
+
+## 25. 联机全局暂停 / 恢复按钮（1.1.16）
+
+- **入口与可见性**：`Table:Build` 在右上空白区（x906,y68,w92,h34，frame level45）创建 `pauseBtn`。`Session:CanToggleGamePause()` 只有在 room 存在、非 localPractice、`room.hostId == myId`、`room.status == "playing"`、`game` 存在且 phase 不是 `gameEnd`/`handEnd` 时为真；因此客人、练习、大厅与结算阶段看不到按钮。房主可见时 `Table:Refresh` 用 `Widgets.SetButton` 设置绿色「暂停」或金色「恢复」，并更新 tooltip（暂停对局 / 恢复对局）；点击走 `Table:OnPauseButton` → `Session:ToggleGamePause(now)`。
+- **仅房主可操作**：`Session:PauseGame`/`ResumeGame`/`ToggleGamePause` 都检查 `not room.localPractice and room.hostId == self.myId`，否则返回 false；`RequestAction`、`RequestAdvance`、`_HostApply`、`_OnClientAction` 在 `gamePausedAt` 非空时全部拒绝；`Table:Refresh` 在暂停时把 `allowed` 置空、隐藏操作/鸣牌 dock（`claimOptions`/`specs` 均为空）、清 `riichiMode`，手牌 `onClick/onRightClick` 为 nil，提示为「对局已暂停」。
+- **暂停数据**：`Session.gamePausedAt`（本地时间戳）表示全局暂停，`Session.pauseSerial` 为宿主单调序号，`Session.hostPauseSerial` 为客户端见到的宿主序号；`Session:IsGamePaused()` 供 UI/定时判断。暂停不写入 `game.state`，因此牌河/手牌/分数/立直状态完全不变，暂停期间 `game:apply` 不会被调用。
+- **协议**：宿主 `PauseGame` 发送 `P|roomId|epoch|gameId|1|serial`；`ResumeGame` 发送 `P|roomId|epoch|gameId|0|serial|elapsed[|reset]`（P 是新增的 addon 消息类型，分发 `OnPacket` 中 `code == "P"` → `_OnPause`）。`_OnPause` 仅在非宿主、sender 为空或等于 `room.hostId`、roomId/epoch/gameId 匹配时接受；`_ApplyHostPauseState` 以 serial 过滤旧包，暂停时设置 `gamePausedAt=now`；恢复时清暂停、用宿主 `elapsed` 调 `_ShiftScheduledTimes(d)` 并设 `lastGameResumeDelta=d`，`reset` 时还设 `lastGameClockReset=true`。
+- **心跳/迟到同步**：`H` 包新增字段 7=暂停标志(`1/0`)、字段 8=`pauseSerial`；`_OnHeartbeat` 对非宿主调用 `_ApplyHostPauseState`，因此错过 P 或暂停期间加入的客户端也能收敛；错过恢复包时 `_ApplyHostPauseState` 用本地 `now−gamePausedAt` 计算时长并清零。`_OnSyncRequest` 在发送 sync 后总是 `_SendHeartbeat`（不再只对入座者）。
+- **冻结范围**：宿主 `OnTick` 在 `gamePausedAt` 时仅按时发心跳，不调用 `_CheckAbsentPlayers`/`_HostTick`；`_HostTick` 本身第一行也早退；`_CheckAbsentPlayers` 暂停时早退；`_OnSyncRequest` 的 auto seat 取消在暂停时不重算调度。客户端 `App:OnTick` 暂停时仍运行 comm/session（心跳/接管），但跳过 `table:ObserveDecision(now)` 与正常 `UpdateClock(now)`，只调用暂停版 `UpdateClock`（显示提示不倒数、不触发 tick）；`Table:ObserveDecision` 暂停时直接 return；`Table:Refresh` 即使暂停也保持显示冻结状态。
+- **恢复计时**：`ResumeGame` 计算 `elapsed = max(0, now − gamePausedAt)`，调用 `Session:_ShiftScheduledTimes(elapsed)` 将 turnDeadline/claimDeadline/pendingCreatedAt/discardPauseAt/discardPauseUntil/aiDiscardAt/autoAdvanceAt/forcedTsumogiriRetryAt/claimDeadlines/aiClaimAt，以及 Session.thinkClock 各 seat 的 startedAt/deadline 全部 +elapsed；设 `lastGameResumeDelta=elapsed`。`App:ConsumeGameResumeDelta`（在 `App:Refresh` 和 `App:OnTick` 调用）消费该值：普通恢复调用 `Table:ShiftThinkClock(elapsed)` 平移 `timerSeenAt` 和 Table.thinkClock 锚点；暂停期间不更新 ThinkClock，因此短考/长考剩余秒数保持不变（preview/测试示例：短考 3.0s 暂停 30.5s 后恢复仍为 3.0s），恢复后原截止时间到达时照常超时自动摸切。
+- **房主掉线接管**：`_AttemptTakeover` 若 `wasPaused`：保留暂停状态、保留 pauseSerial，`PurgeHostTimers` 并新建 Session.thinkClock，设置 `gamePausedAt=now` 与 `restartClockOnResume=true`，调用 `_OnHostStateChanged(now)` 建立新的冻结调度；恢复时 P 包带 `|reset`，客户端 `lastGameClockReset=true` → `App:ConsumeGameResumeDelta` 调 `Table:ResetThinkClock()` 而不是平移，按新宿主调度重新起算；非暂停接管仍按旧逻辑并重置。
+- **清理**：`_StartNewGame`、`_OnStart`、`_OnLobby`（回大厅）、`_OnHeartbeat`（大厅）、`ReturnToLobby`、`ClearRoomInternal` 清空 `gamePausedAt/pauseSerial/hostPauseSerial/lastGameResumeDelta/lastGameClockReset/restartClockOnResume`；本地练习的 `PausePractice/ResumePractice` 仍独立且不经过在线暂停，`CanToggleGamePause` 对 localPractice 返回 false。
+- **验证**：`tests/network_tests.lua` 增至 438 项（+80）：房主/客人权限、P 广播、暂停 40s 内状态/Discard/截止时间/ThinkClock/pools 不变、客人行动被拒、恢复后宿主与客家的 pauseSerial/elapsed/截止时间、错过的恢复包由心跳兜底、暂停中房主掉线接管与 `reset` 重置；`tests/ui_online_pause_test.lua` 新增 68 项：按钮可见性/文字/样式/tooltip 自动切换、暂停后 dock/按钮/手牌点击全部消失、30s 冻结与恢复后短考剩余保持、超时触发、客人端无按钮与等待提示、P 恢复平移、练习无按钮；全量 21 套 10,447 项通过，0 失败。

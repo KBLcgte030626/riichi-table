@@ -470,5 +470,143 @@ do
   P:LeaveRoom(); eq(P.room, nil, "leave practice clears room")
 end
 
+print("== session: host-only global pause freezes all clients and resumes with shifted timers ==")
+do
+  local net = makeNet()
+  local A = net:addSession("A"); local B = net:addSession("B"); local C = net:addSession("C"); local D = net:addSession("D")
+  A:CreateRoom(); B:JoinInvite(); C:JoinInvite(); D:JoinInvite()
+  net.clock = 200
+  check(A:StartGame(), "pause test: online game starts")
+  local st = A.game.state
+  eq(st.phase, "discard", "pause test: game begins in discard phase")
+  eq(A:CanToggleGamePause(), true, "host can pause an online game")
+  for _, s in ipairs({ B, C, D }) do
+    eq(s:CanToggleGamePause(), false, "guest cannot pause")
+    eq(s:ToggleGamePause(net.clock), false, "guest pause attempt rejected")
+  end
+  eq(A:IsGamePaused(), false, "not paused before host presses pause")
+  -- Advance to just after the initial scheduling tick.
+  net.clock = net.clock + 2
+  A:OnTick(net.clock)
+  local turnSeat = A.game.state.turnSeat
+  local actor = net.byId[A.room.members[turnSeat]]
+  local deadline0 = A.turnDeadline
+  local think0 = A.thinkClock.seats[turnSeat] and A.thinkClock.seats[turnSeat].startedAt
+  check(deadline0 ~= nil, "pause test: host has a live discard deadline before pause", tostring(deadline0))
+  check(think0 ~= nil, "pause test: host has a live ThinkClock entry before pause")
+  local seq0 = A.seq
+  local state0 = signature(A)
+  local pauseAt = net.clock
+  check(A:ToggleGamePause(pauseAt), "host toggle pauses")
+  eq(A:IsGamePaused(), true, "host is paused")
+  for _, s in ipairs({ B, C, D }) do
+    eq(s:IsGamePaused(), true, "guest follows host pause")
+    eq(s.gamePausedAt, pauseAt, "guest pause time received")
+    eq(s.hostPauseSerial, 1, "guest stores pause serial 1")
+  end
+  eq(A.pauseSerial, 1, "host pause serial is 1")
+  eq(A:PauseGame(pauseAt + 0.1), false, "double pause is rejected")
+
+  local legal = AI.chooseAction(A.game, turnSeat) or { type = "pass" }
+  check(not actor:RequestAction(legal), "guest action rejected while paused")
+  check(not A:RequestAction(legal), "host action rejected while paused")
+  local seqPaused, statePaused = A.seq, signature(A)
+
+  local pauseDuration = 40
+  for i = 1, pauseDuration do
+    net.clock = net.clock + 1
+    A:OnTick(net.clock); B:OnTick(net.clock); C:OnTick(net.clock); D:OnTick(net.clock)
+  end
+  eq(A.seq, seqPaused, "no host action advances during 40s global pause")
+  eq(signature(A), statePaused, "game state is byte-identical during pause")
+  eq(A.turnDeadline, deadline0, "host turn deadline stays frozen during pause")
+  eq(A.thinkClock.seats[turnSeat].startedAt, think0, "host ThinkClock anchor stays frozen during pause")
+  eq(A.thinkClock.pools[turnSeat], 20, "long consideration pool is not consumed during pause")
+  for _, s in ipairs({ A, B, C, D }) do eq(s:IsGamePaused(), true, "still paused on every client") end
+  mirrorCheck(net, A, { "B", "C", "D" }, "while paused")
+
+  local resumeAt = net.clock + 0.5
+  net.clock = resumeAt
+  local ok, delta = A:ToggleGamePause(resumeAt)
+  eq(ok, true, "host toggle resumes")
+  eq(delta, pauseDuration + 0.5, "host reports pause duration including fractional time")
+  eq(A:IsGamePaused(), false, "host is unpaused")
+  for _, s in ipairs({ B, C, D }) do
+    eq(s:IsGamePaused(), false, "guest follows host resume")
+    check(math.abs((s.lastGameResumeDelta or 0) - (pauseDuration + 0.5)) < 0.001, "guest receives elapsed pause duration", tostring(s.lastGameResumeDelta))
+    eq(s.hostPauseSerial, 2, "guest stores resume serial 2")
+  end
+  eq(A.turnDeadline, deadline0 + pauseDuration + 0.5, "host turn deadline shifted by pause duration")
+  eq(A.thinkClock.seats[turnSeat].startedAt, think0 + pauseDuration + 0.5, "host ThinkClock anchor shifted by pause duration")
+  eq(A:ToggleGamePause(resumeAt + 0.1), true, "second toggle pauses again")
+  eq(A:IsGamePaused(), true, "second pause active")
+  eq(A:ToggleGamePause(resumeAt + 0.2), true, "second toggle resumes")
+  check(A.seq >= seqPaused, "resuming does not reset action log")
+  -- After resuming, the shifted deadline still times out the human turn.
+  local seqBeforeTimeout = A.seq
+  net.clock = A.turnDeadline + 0.05
+  A:OnTick(net.clock)
+  check(A.seq > seqBeforeTimeout, "shifted deadline triggers host auto-discard after resume", A.seq .. " vs " .. seqBeforeTimeout)
+  mirrorCheck(net, A, { "B", "C", "D" }, "after resumed timeout")
+end
+
+print("== session: heartbeat carries pause state when a guest misses resume ==")
+do
+  local net = makeNet()
+  local A = net:addSession("A"); local B = net:addSession("B"); local C = net:addSession("C"); local D = net:addSession("D")
+  A:CreateRoom(); B:JoinInvite(); C:JoinInvite(); D:JoinInvite()
+  net.clock = 400
+  check(A:StartGame(), "heartbeat pause test: started")
+  net.clock = net.clock + 1
+  check(A:ToggleGamePause(net.clock), "heartbeat pause test: paused")
+  eq(B:IsGamePaused(), true, "B paused before going silent")
+  local deadline0 = A.turnDeadline
+  local pauseAt = net.clock
+  net.silent["B"] = true
+  net.clock = net.clock + 12.25
+  check(A:ToggleGamePause(net.clock), "heartbeat pause test: resumed while B silent")
+  eq(C:IsGamePaused(), false, "C receives resume")
+  eq(B:IsGamePaused(), true, "B missed resume and remains paused locally")
+  net.silent["B"] = nil
+  net.clock = net.clock + NS.HEARTBEAT_INTERVAL + 0.2
+  A:OnTick(net.clock)
+  eq(B:IsGamePaused(), false, "B clears pause from heartbeat state")
+  check(math.abs((B.lastGameResumeDelta or 0) - (net.clock - pauseAt)) < 0.001, "B shifts by local paused duration from heartbeat", tostring(B.lastGameResumeDelta))
+  eq(A.turnDeadline, deadline0 + 12.25, "host deadline shift remains exact")
+end
+
+print("== session: host takeover keeps the game paused until the new host resumes ==")
+do
+  local net = makeNet()
+  local A = net:addSession("A"); local B = net:addSession("B"); local C = net:addSession("C"); local D = net:addSession("D")
+  A:CreateRoom(); B:JoinInvite(); C:JoinInvite(); D:JoinInvite()
+  net.clock = 600
+  check(A:StartGame(), "takeover pause test: game starts")
+  net.clock = net.clock + 1
+  check(A:ToggleGamePause(net.clock), "takeover pause test: host pauses")
+  local turnSeat = A.game.state.turnSeat
+  local seqPaused = A.seq
+  net.silent["A"] = true; net.groupSet["A"] = nil
+  net.clock = net.clock + NS.HOST_TIMEOUT + 0.5
+  local takeoverAt = net.clock
+  B:OnTick(net.clock)
+  check(B:IsHost(), "B becomes host after the paused host disappears")
+  check(B:IsGamePaused(), "new host still sees the game paused")
+  check(C:IsGamePaused() and D:IsGamePaused(), "guests stay paused through takeover")
+  local freshDeadline = B.turnDeadline
+  local bentry = B.thinkClock.seats[turnSeat]
+  check(freshDeadline ~= nil and freshDeadline > takeoverAt, "new host initialises a fresh frozen deadline at takeover", tostring(freshDeadline))
+  eq(bentry and bentry.startedAt, takeoverAt, "new host initialises ThinkClock anchor at takeover")
+  net.clock = net.clock + 5
+  B:OnTick(net.clock)
+  eq(B.seq, seqPaused, "new host does not advance the paused game")
+  eq(B.turnDeadline, freshDeadline, "fresh deadline stays frozen on new host ticks")
+  check(B:ToggleGamePause(net.clock), "new host can resume the inherited pause")
+  check(not B:IsGamePaused() and not C:IsGamePaused() and not D:IsGamePaused(), "resume from new host reaches all clients")
+  eq(B.turnDeadline, freshDeadline + 5, "new host deadline shifts by takeover-pause duration on resume")
+  check(B.lastGameClockReset == true and C.lastGameClockReset == true and D.lastGameClockReset == true, "takeover resume asks all clients to reset their display clocks")
+  mirrorCheck(net, B, { "C", "D" }, "after paused-host takeover and resume")
+end
+
 print(string.format("\nnetwork tests: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

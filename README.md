@@ -3,7 +3,7 @@
 > 在《魔兽世界》里和同一小队 / 团队的队友围一桌，打完整的四人对局日本立直麻将（日麻）。支持 **WoW Forever 1.60.1**，也附带正式服 12.x 的 Interface 声明。
 
 [![License: MIT (code)](https://img.shields.io/badge/license-MIT%20(code)-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.1.15-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.1.16-gold.svg)](https://github.com/KBLcgte030626/riichi-table/releases/latest)
 
 **下载：** [CurseForge](https://www.curseforge.com/wow/addons/riichi-table) · [GitHub Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) · [问题反馈](https://github.com/KBLcgte030626/riichi-table/issues)
 
@@ -30,7 +30,7 @@
 
 ### 方式二：GitHub Releases
 
-1. 到 [Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) 下载 `RiichiTable-v1.1.15.zip`。
+1. 到 [Releases](https://github.com/KBLcgte030626/riichi-table/releases/latest) 下载 `RiichiTable-v1.1.16.zip`。
 2. 解压到客户端的 `Interface/AddOns/` 目录，使最终路径为：
    `.../Interface/AddOns/RiichiTable/RiichiTable.toc`
    （Forever 客户端一般是 `World of Warcraft/_forever_/Interface/AddOns/`）
@@ -57,6 +57,7 @@
 - **轻木出牌音效**：每次有人打出牌（包括电脑牌友）会播放一声轻木点击声，走客户端音效音量；可在「玩法」底部按钮或 `/mj sound` 开关。 1.1.4 起全部音效基础 +3 dB；1.1.5 又单独把出牌木击声再提高 **+3 dB**（相对源录音共 **+6 dB**，实测平均约 −22.3 dB、峰值约 −1.1 dB；仍受客户端音效滑杆控制）。
 - **倒计时最后 3 秒提示音（1.1.8；1.1.9 +6 dB）**：只在**自己的出牌 / 鸣牌决策倒计时**实际截止前最后 3 秒播放：在剩余 3.0 秒、2.0 秒、1.0 秒各响一次（共 3 声），随后的自动摸切 / 跳过或玩家提前操作后停止。以实际截止时间为准（短考 5 秒 + 本次可用长考剩余；长考池用尽则只剩短考 5 秒），所以长考中是在长考剩余最后 3 秒响，不会在短考 5 秒将尽时提前响。1.1.9 把 `countdown_tick.mp3` 提高 **+6 dB**（2.0 倍增益），并以 −0.45 dBFS 为峰值上限限幅防削波（解码实测 RMS 约 −37.1 → −31.4 dBFS，约 +5.7 dB；峰值约 −0.1 dBFS）。走客户端 `SFX` 通道并受总音效开关控制，不受 `/mj voice off` 影响；其他玩家与电脑回合不响。
 - **VOICEVOX 日语鸣牌语音**：吃 / 碰 / 杠 / 立直 / 荣和 / 自摸分别播放 **チー / ポン / カン / リーチ / ロン / ツモ** 的日语喊声；内置 8 种声线（爽朗青年、沉稳青年、少年、凛然女声、优雅女声、幽玄少女、温柔女声、元气童声）。**默认「自动」**：读取每个入座角色的 WoW 种族与性别（`UnitRace` / `UnitSex`，只读队伍 / 团队公开信息）来匹配声线，26 个种族的男 / 女映射见 [docs/VOICES.md](docs/VOICES.md)。读不到时（电脑牌友、观察者不在队伍、离线、未知新种族或受限秘密值）回退到按座位轮换：东家玄野、南家めたん、西家朱司、北家そら；也可 `/mj voice ensemble`、`/mj voice 1～8` 或 `/mj voice off` 覆盖。语音是 VOICEVOX 原创合成，**不是暴雪官方配音，也不含任何 WoW 原版语音**。 1.1.4 起全部 48 条语音在生成时统一增加 **+3 dB** 基础增益并做软峰值限制，整体基础音量略提高；`/mj voice test` 可试听。
+- **联机全局暂停（1.1.16）**：多人对局中只有房主能看到牌桌右上角的「暂停」按钮；点击后所有客户端立即全局暂停：AI、超时自动出牌、自动摸切、自动切局、倒计时、思考时钟、操作台与手牌点击全部冻结，按钮自动变为金色「恢复」，提示变为「已暂停 · 点击「恢复」继续对局」；其他玩家没有按钮，只显示「已暂停 · 等待房主恢复」。再次点击后恢复，所有截止时间和显示计时按暂停时长顺延（不消耗短考 / 长考，恢复后从原剩余秒数继续）。房主掉线时新宿主会继承暂停并在恢复时通知各家重置显示计时；本地练习没有该按钮（仍用最小化自动暂停）。
 - **中央分数统一字号与六位分数（1.1.15）**：四家中央分数统一为 **18px 粗体**：上下横排 FontString 字号 18；左右旋转字形显示为 22×11、从上到下步距 11px（与 18px 横排字高匹配，原来的 26×13 约 21px 偏大已修正），左家 x434、右家 x568。**六位分数完全支持**：正六位（如 123456 / 654321 / 987654 / 250000）在四个座位都完整显示；负六位（-123456，负号+6位共 7 个字形，77px）也放得下，负号在最上方并染红。左右各保留 8 个字形槽。
 - **中央上/下家分数旋转竖读（1.1.14）**：中央控制台左侧（上家）与右侧（下家）的整串分数顺时针旋转 90°，按横置字体从上往下读；改用预渲染的 `score_digits.tga` 白色数字图集逐位着色 / 定位，不再依赖 FontString 换行堆叠和自定义字段（真机曾只显示首位“2”）。支持负数（旋转的“-”在最上）、红色负分、当前行动者金色、普通米白；上下家横排分数保持不变。
 - **立直宣言牌横摆（1.1.13）**：立直打出的宣言牌在牌河里横放——自己/对家的上下牌河由 22×30 竖牌转成 28×21 横牌（下家顺时针、对家逆时针使用 `tiles_river.tga` 牌库），上家/下家的左右牌河由 37×28 横牌转成 28×37 竖牌，均居中于原牌河槽位并避开立直棒槽；tooltip 标「立直宣言牌」。如果这张宣言牌被其他玩家吃 / 碰 / 杠（`called`），立直者**下一张舍牌也横摆**（`riichiCarry`，tooltip「立直宣言牌（被鸣后的下一张，横摆）」）；再下一张恢复正常，宣言牌未被鸣则下一张也不横摆。横摆只改朝向，不改变牌河读取顺序、悬停高亮、赤 / 宝牌角标或点数。
@@ -99,6 +100,7 @@
 | ![混合听牌悬停预览](docs/preview-tenpai-hover-mixed.png) 无役 1m 过滤，只留断幺九 4m |
 | ![立直宣言牌横摆](docs/preview-riichi-sideways.png) 立直宣言牌横摆；被鸣后下一张舍牌也横摆 | |
 | ![六位分数](docs/preview-score-six.png) 六位分数四家完整显示：123456 / 987654 / 250000 / 654321 | |
+| ![联机暂停](docs/preview-online-paused.png) 房主暂停后：按钮自动变为「恢复」、操作台隐藏、提示冻结 | |
 | ![流局满贯结算](docs/preview-nagashi.png) 流局满贯单人成立：满贯清偿替代听牌料 | ![多家流局满贯](docs/preview-nagashi-multi.png) 庄家与闲家同时流满：分别清算相抵 |
 
 ## 当前状态与已知限制
@@ -121,7 +123,7 @@ lua tests/sound_tests.lua && lua tests/yaku_tests.lua && lua tests/tenpai_tests.
 lua tests/countdown_tick_tests.lua && \
 lua tests/boot_mock.lua && lua tests/botfill_tests.lua && lua tests/ui_exit_test.lua && lua tests/ui_botfill_test.lua && \
 lua tests/ui_claim_clock_test.lua && lua tests/ui_river_test.lua && lua tests/ui_hover_test.lua && lua tests/ui_tenpai_test.lua && \
-lua tests/ui_practice_pause_test.lua && lua tests/ui_nagashi_test.lua && lua tests/ui_flow.lua
+lua tests/ui_practice_pause_test.lua && lua tests/ui_nagashi_test.lua && lua tests/ui_flow.lua && lua tests/ui_online_pause_test.lua
 ```
 
 GitHub Actions 会在 push / PR 时运行完整测试，并在推送 `v*` 标签时自动构建 zip、创建 GitHub Release（配置好 CurseForge 后同时上传）。发布步骤见 `docs/PUBLISHING.md`。

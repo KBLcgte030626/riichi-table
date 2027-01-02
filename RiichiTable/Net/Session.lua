@@ -90,6 +90,13 @@ function Session.new(env)
   self.autoAdvanceAt = nil
   self.handEndKey = nil
   self.practicePausedAt = nil
+  -- Online host-authoritative global pause (separate from local-practice hide pause).
+  self.gamePausedAt = nil
+  self.pauseSerial = 0
+  self.hostPauseSerial = 0
+  self.lastGameResumeDelta = nil
+  self.lastGameClockReset = nil
+  self.restartClockOnResume = nil
   self.syncCounter = 0
   self.pendingActionAt = 0
   self.lastJoinReject = nil
@@ -262,22 +269,11 @@ function Session:IsPracticePaused()
   return self.practicePausedAt ~= nil
 end
 
-function Session:PausePractice(now)
-  local room = self.room
-  if not room or not room.localPractice or self.practicePausedAt then return false end
-  self.practicePausedAt = tonumber(now) or self:Now()
-  return true
-end
-
-function Session:ResumePractice(now)
-  local pausedAt = self.practicePausedAt
-  if not pausedAt then return false, 0 end
-  self.practicePausedAt = nil
-  local room = self.room
-  if not room or not room.localPractice then return false, 0 end
-  now = tonumber(now) or self:Now()
-  local delta = now - pausedAt
-  if delta <= 0 then return true, 0 end
+-- Shift every scheduled host/decision timestamp forward by delta. Used both by
+-- the local-practice hide pause and by online global pause/resume.
+function Session:_ShiftScheduledTimes(delta)
+  delta = tonumber(delta) or 0
+  if delta <= 0 then return end
   local fields = { "turnDeadline", "claimDeadline", "pendingCreatedAt", "discardPauseAt", "discardPauseUntil", "aiDiscardAt", "autoAdvanceAt", "forcedTsumogiriRetryAt" }
   for i = 1, #fields do
     local k = fields[i]
@@ -296,13 +292,133 @@ function Session:ResumePractice(now)
       if type(entry.deadline) == "number" then entry.deadline = entry.deadline + delta end
     end
   end
+end
+
+function Session:PausePractice(now)
+  local room = self.room
+  if not room or not room.localPractice or self.practicePausedAt then return false end
+  self.practicePausedAt = tonumber(now) or self:Now()
+  return true
+end
+
+function Session:ResumePractice(now)
+  local pausedAt = self.practicePausedAt
+  if not pausedAt then return false, 0 end
+  self.practicePausedAt = nil
+  local room = self.room
+  if not room or not room.localPractice then return false, 0 end
+  now = tonumber(now) or self:Now()
+  local delta = now - pausedAt
+  if delta <= 0 then return true, 0 end
+  self:_ShiftScheduledTimes(delta)
   return true, delta
+end
+
+-- =====================================================================
+-- Online global pause (host only, freezes every client's game/timers/AI)
+-- =====================================================================
+function Session:IsGamePaused()
+  return self.gamePausedAt ~= nil
+end
+
+function Session:CanToggleGamePause()
+  local room = self.room
+  if not room or room.localPractice or room.hostId ~= self.myId then return false end
+  if not self.game or room.status ~= "playing" then return false end
+  local phase = self.game.state.phase
+  return phase ~= "gameEnd" and phase ~= "handEnd"
+end
+
+-- Host presses 暂停: freeze immediately, bump the pause serial and broadcast it.
+function Session:PauseGame(now)
+  local room = self.room
+  if not room or room.localPractice or room.hostId ~= self.myId then return false, "not host" end
+  if not self.game or room.status ~= "playing" then return false, "not playing" end
+  local phase = self.game.state.phase
+  if phase == "gameEnd" or phase == "handEnd" then return false, "not in play" end
+  if self.gamePausedAt then return false, "already paused" end
+  now = tonumber(now) or self:Now()
+  self.gamePausedAt = now
+  self.restartClockOnResume = nil
+  self.pauseSerial = (self.pauseSerial or 0) + 1
+  self.hostPauseSerial = self.pauseSerial
+  self:_SendGroup("P|" .. room.roomId .. "|" .. tostring(room.epoch) .. "|" .. tostring(self.gameId) .. "|1|" .. tostring(self.pauseSerial), 0)
+  self:Notify("game_paused", self:GetDisplayName(self.myId))
+  self:Changed()
+  return true
+end
+
+-- Host presses 恢复: shift every frozen deadline by the pause duration, broadcast
+-- resume + duration and hand the shift to the table UI via lastGameResumeDelta.
+function Session:ResumeGame(now)
+  local room = self.room
+  if not room or room.localPractice or room.hostId ~= self.myId then return false, "not host" end
+  local pausedAt = self.gamePausedAt
+  if not pausedAt then return false, "not paused" end
+  now = tonumber(now) or self:Now()
+  local elapsed = math.max(0, now - pausedAt)
+  local resetClock = self.restartClockOnResume == true
+  self.restartClockOnResume = nil
+  self.gamePausedAt = nil
+  self.pauseSerial = (self.pauseSerial or 0) + 1
+  self.hostPauseSerial = self.pauseSerial
+  self:_ShiftScheduledTimes(elapsed)
+  self.lastGameResumeDelta = elapsed
+  self.lastGameClockReset = resetClock and true or nil
+  self:_SendGroup("P|" .. room.roomId .. "|" .. tostring(room.epoch) .. "|" .. tostring(self.gameId) .. "|0|" .. tostring(self.pauseSerial) .. "|" .. string.format("%.3f", elapsed) .. (resetClock and "|reset" or ""), 0)
+  self:Notify("game_resumed", self:GetDisplayName(self.myId))
+  self:Changed()
+  return true, elapsed
+end
+
+function Session:ToggleGamePause(now)
+  local room = self.room
+  if not room or room.localPractice or room.hostId ~= self.myId then return false, "not host" end
+  if self.gamePausedAt then return self:ResumeGame(now) end
+  return self:PauseGame(now)
+end
+
+-- Non-host clients receive the host's pause/resume (packet P or heartbeat state).
+-- serial gates out stale/out-of-order state; elapsed comes from the host on P.
+function Session:_ApplyHostPauseState(paused, serial, elapsed, now, resetClock)
+  local room = self.room
+  if not room or room.localPractice or room.hostId == self.myId then return false end
+  serial = tonumber(serial) or 0
+  if serial < (self.hostPauseSerial or 0) then return false end
+  self.hostPauseSerial = serial
+  now = tonumber(now) or self:Now()
+  local changed = false
+  if paused then
+    if not self.gamePausedAt then
+      self.gamePausedAt = now
+      changed = true
+      self:Notify("game_paused", self:GetHostName())
+    end
+  else
+    local wasPaused = self.gamePausedAt ~= nil
+    local d = tonumber(elapsed)
+    if not d or d < 0 then d = wasPaused and math.max(0, now - self.gamePausedAt) or 0 end
+    if wasPaused then
+      self.gamePausedAt = nil
+      changed = true
+      self:Notify("game_resumed", self:GetHostName())
+    end
+    if d > 0 then
+      self:_ShiftScheduledTimes(d)
+      self.lastGameResumeDelta = d
+    end
+    self.lastGameClockReset = resetClock and true or nil
+  end
+  if changed then self:Changed() end
+  return changed
 end
 
 function Session:ClearRoomInternal()
   self.room = nil; self.game = nil; self.gameId = nil; self.seq = 0; self.actionLog = ""
   self.mySeat = nil; self.autoSeats = {}; self.pendingJoin = nil
   self.practicePausedAt = nil
+  self.gamePausedAt = nil; self.pauseSerial = 0; self.hostPauseSerial = 0; self.lastGameResumeDelta = nil; self.lastGameClockReset = nil; self.restartClockOnResume = nil
+  self.lastGameClockReset = nil; self.restartClockOnResume = nil
   self:PurgeGameTimers()
   self.lastHostSeen = 0; self.lastHeartbeatAt = 0; self.lastAbsentCheck = 0
 end
@@ -471,6 +587,7 @@ function Session:_StartNewGame(seed)
   rules.startScore = 25000
   rules.discardPause = self:UseDiscardPause(room)
   self.autoSeats = {}
+  self.gamePausedAt = nil; self.pauseSerial = 0; self.hostPauseSerial = 0; self.lastGameResumeDelta = nil; self.lastGameClockReset = nil; self.restartClockOnResume = nil
   if room.localPractice then
     for s = 2, 4 do self.autoSeats[s] = true end
   end
@@ -547,6 +664,7 @@ function Session:ReturnToLobby()
   local now = self:Now()
   self.game = nil; self.gameId = nil; self.seq = 0; self.actionLog = ""; self.mySeat = nil
   self.autoSeats = {}
+  self.gamePausedAt = nil; self.lastGameResumeDelta = nil; self.lastGameClockReset = nil; self.restartClockOnResume = nil
   self:PurgeGameTimers()
   -- Computer players only live for one match; back in the lobby the room again holds
   -- just the human members, while settings.botFill stays on for the next start.
@@ -573,6 +691,7 @@ function Session:RequestAction(action)
   if not seat then return false, "not seated" end
   local phase = self.game.state.phase
   if phase == "gameEnd" then return false, "game ended" end
+  if self.gamePausedAt then return false, "game paused" end
   local allowed = self.game:getActions(seat)
   local okLocal = false
   for i = 1, #allowed do if actionMatches(allowed[i], action) then okLocal = true; break end end
@@ -592,12 +711,14 @@ function Session:RequestAdvance()
   local room = self.room
   if not room or not self.game or not self:CanControl() then return false end
   if self.game.state.phase ~= "handEnd" then return false end
+  if self.gamePausedAt then return false, "game paused" end
   local seat = self.mySeat or 1
   return self:_HostApply(seat, { type = "advance" }, "host", self:Now())
 end
 
 function Session:_HostApply(seat, action, source, now)
   if not self.game then return false, "no game" end
+  if self.gamePausedAt then return false, "game paused" end
   local cueBefore = self:_CueSnapshot()
   local ok, err = self.game:apply(seat, action)
   if not ok then return false, err end
@@ -749,6 +870,7 @@ end
 
 function Session:_HostTick(now)
   if not self.game or not self.room then return end
+  if self.gamePausedAt then return end
   local st = self.game.state
   local function isAuto(seat) return self.autoSeats[seat] == true end
   if st.phase == "discardPause" and st.discardPause then
@@ -814,6 +936,7 @@ end
 function Session:_CheckAbsentPlayers(now)
   local room = self.room
   if not room or room.localPractice or room.hostId ~= self.myId then return end
+  if self.gamePausedAt then return end
   if now - (self.lastAbsentCheck or 0) < 2.5 then return end
   self.lastAbsentCheck = now
   local groupSet = self:GetGroupSet()
@@ -862,7 +985,7 @@ function Session:_SendHeartbeat(now)
   local room = self.room
   if not room or room.localPractice or room.hostId ~= self.myId then return end
   self.lastHeartbeatAt = now
-  self:_SendGroup("H|" .. room.roomId .. "|" .. tostring(room.epoch) .. "|" .. Util.urlEncode(self.myId) .. "|" .. room.status .. "|" .. tostring(self.gameId or "-") .. "|" .. tostring(self.game and self.seq or 0), 1)
+  self:_SendGroup("H|" .. room.roomId .. "|" .. tostring(room.epoch) .. "|" .. Util.urlEncode(self.myId) .. "|" .. room.status .. "|" .. tostring(self.gameId or "-") .. "|" .. tostring(self.game and self.seq or 0) .. "|" .. (self.gamePausedAt and "1" or "0") .. "|" .. tostring(self.pauseSerial or 0), 1)
 end
 
 function Session:_SendSync(targetId, now)
@@ -905,6 +1028,7 @@ function Session:OnPacket(text, channel, sender)
   elseif code == "A" then self:_OnAction(rest, now)
   elseif code == "C" then self:_OnClientAction(rest, now)
   elseif code == "H" then self:_OnHeartbeat(rest, now)
+  elseif code == "P" then self:_OnPause(rest, now, sender)
   elseif code == "J" then self:_OnJoin(rest, now)
   elseif code == "Q" then self:_OnLeaveNotice(rest, now)
   elseif code == "Z" then self:_OnSyncRequest(rest, now)
@@ -943,6 +1067,7 @@ function Session:_OnLobby(rest, now)
     local hostChanged = (epoch > room.epoch) or (hostId ~= room.hostId)
     if hostChanged and room.hostId == self.myId then self:PurgeHostTimers() end
     room.epoch = epoch; room.hostId = hostId; room.members = members; room.settings = settings; room.status = status
+    if status == "lobby" then self.gamePausedAt = nil; self.lastGameResumeDelta = nil; self.lastGameClockReset = nil; self.restartClockOnResume = nil end
     room.joined = self:Contains(members, self.myId)
     self.lastHostSeen = now
     if status == "lobby" then
@@ -1043,6 +1168,7 @@ function Session:_OnStart(rest, now)
   self.gameId = tostring(gameId); self.seq = 0; self.actionLog = ""
   self.mySeat = self:Contains(room.members, self.myId) and self:_SeatOf(self.myId) or nil
   self.autoSeats = {}
+  self.gamePausedAt = nil; self.pauseSerial = 0; self.hostPauseSerial = 0; self.lastGameResumeDelta = nil; self.lastGameClockReset = nil; self.restartClockOnResume = nil
   self:PurgeGameTimers()
   self.sync.lastRequest = 0
   self:Changed()
@@ -1076,6 +1202,7 @@ end
 function Session:_OnClientAction(rest, now)
   local room = self.room
   if not room or room.localPractice or room.hostId ~= self.myId or not self.game then return end
+  if self.gamePausedAt then return end
   local f = Util.split(rest, "|")
   if #f < 6 or f[1] ~= room.roomId then return end
   if tonumber(f[2]) ~= room.epoch or f[3] ~= self.gameId then return end
@@ -1117,6 +1244,7 @@ function Session:_OnHeartbeat(rest, now)
   self.lastHostSeen = now
   local hs = (status == "lobby" and "lobby") or (status == "ended" and "ended") or "playing"
   if hs == "lobby" then
+    self.gamePausedAt = nil; self.lastGameResumeDelta = nil; self.lastGameClockReset = nil; self.restartClockOnResume = nil
     if room.status ~= "lobby" then
       room.status = "lobby"; self.game = nil; self.gameId = nil; self.seq = 0; self.actionLog = ""; self.mySeat = nil; self.autoSeats = {}
       self:PurgeGameTimers(); self:Changed()
@@ -1124,6 +1252,11 @@ function Session:_OnHeartbeat(rest, now)
     return
   end
   room.status = hs
+  -- Heartbeat also carries the host pause flag + pause serial so late joiners,
+  -- or clients that missed P, converge on the global pause state.
+  if f[7] ~= nil and not self:IsHost() then
+    self:_ApplyHostPauseState(f[7] == "1", tonumber(f[8]) or 0, nil, now)
+  end
   if not self.game or gameId ~= tostring(self.gameId) or seq > self.seq then
     if now >= (self.sync.inProgressUntil or 0) then self:RequestSync(now) end
   end
@@ -1147,6 +1280,25 @@ function Session:_OnJoin(rest, now)
   self:_BroadcastLobby(0)
   self:Notify("player_joined", self:GetDisplayName(id))
   self:Changed()
+end
+
+-- Host-authoritative global pause packet: P|roomId|epoch|gameId|paused(1/0)|serial[|elapsed]
+function Session:_OnPause(rest, now, sender)
+  local room = self.room
+  if not room or room.localPractice then return end
+  if room.hostId == self.myId then return end
+  if sender ~= nil and sender ~= room.hostId then return end
+  local f = Util.split(rest, "|")
+  if #f < 5 or f[1] ~= room.roomId then return end
+  local epoch = tonumber(f[2])
+  if not epoch or epoch ~= room.epoch then return end
+  if f[3] ~= tostring(self.gameId) then return end
+  local paused = f[4] == "1"
+  local serial = tonumber(f[5]) or 0
+  local elapsed = tonumber(f[6])
+  local resetClock = f[7] == "reset"
+  self.lastHostSeen = now
+  self:_ApplyHostPauseState(paused, serial, elapsed, now, resetClock)
 end
 
 function Session:_OnLeaveNotice(rest, now)
@@ -1198,12 +1350,12 @@ function Session:_OnSyncRequest(rest, now)
   local seat = self:_SeatOf(id)
   if seat and self.autoSeats[seat] then
     self.autoSeats[seat] = nil
-    self:_OnHostStateChanged(now)
+    if not self.gamePausedAt then self:_OnHostStateChanged(now) end
     self:Notify("player_back", self:GetDisplayName(id))
   end
   self:_BroadcastLobby(0)
   self:_SendSync(id, now)
-  if seat then self:_SendHeartbeat(now) end
+  self:_SendHeartbeat(now)
   self:Changed()
 end
 
@@ -1352,10 +1504,20 @@ function Session:_AttemptTakeover(now)
     if oldSeat and oldSeat ~= self.mySeat then self.autoSeats[oldSeat] = true end
     self:_MarkBotSeatsAuto()
     self.lastAbsentCheck = 0
+    local wasPaused = self.gamePausedAt ~= nil
+    self.pauseSerial = self.hostPauseSerial or self.pauseSerial or 0
+    self.hostPauseSerial = self.pauseSerial
     self:PurgeHostTimers()
     -- A promoted host cannot know earlier clients' per-hand long usage; restart the
     -- long pool for this hand so the new scheduler never shortens decisions unfairly.
     self.thinkClock = ThinkClock.new(NS.SHORT_THINK_TIME, NS.LONG_THINK_TIME)
+    if wasPaused then
+      -- Keep the game frozen, but rebuild the active decision timers at this
+      -- takeover instant. On resume the host sends elapsed-since-takeover plus
+      -- a reset flag, so every client restarts its displayed clock in step.
+      self.gamePausedAt = now
+      self.restartClockOnResume = true
+    end
     self.sync.inProgressUntil = 0
     self:_SendGroup("G|" .. room.roomId .. "|" .. tostring(room.epoch) .. "|" .. Util.urlEncode(self.myId), 0)
     self:_BroadcastLobby(0)
@@ -1364,6 +1526,7 @@ function Session:_AttemptTakeover(now)
     self:Notify("host_takeover", self:GetDisplayName(oldHost))
     self:Changed()
   elseif room.status == "lobby" then
+    self.gamePausedAt = nil; self.lastGameResumeDelta = nil; self.lastGameClockReset = nil; self.restartClockOnResume = nil
     local kept = {}
     for i = 1, #room.members do
       local id = room.members[i]
@@ -1406,8 +1569,10 @@ function Session:OnTick(now)
   end
   if room.hostId == self.myId then
     if now - self.lastHeartbeatAt >= NS.HEARTBEAT_INTERVAL then self:_SendHeartbeat(now) end
-    self:_CheckAbsentPlayers(now)
-    self:_HostTick(now)
+    if not self.gamePausedAt then
+      self:_CheckAbsentPlayers(now)
+      self:_HostTick(now)
+    end
     return
   end
   -- non-host
